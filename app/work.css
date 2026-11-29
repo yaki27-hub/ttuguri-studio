@@ -543,3 +543,10 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12p
 .daily-q.more { font-weight: 500; }
 .figma-badge { margin: 10px 0 0; }
 .art-bg { display: flex; flex-direction: column; gap: 4px; }
+
+/* 노션에만 있는 아이디어 (다른 기기에서 저장한 소재 메모) */
+.notion-idea-list { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.notion-idea-list li { border: 1px solid var(--line, #e5e5e5); border-radius: 10px; padding: 10px 12px; }
+.notion-idea-memo { margin: 0 0 6px; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
+.notion-idea-list .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.notion-idea-list .row .muted { margin-right: auto; }

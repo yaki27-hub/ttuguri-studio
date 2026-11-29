@@ -17,6 +17,7 @@ import { RefCard, RefDetail, RefForm, useRefFilter } from './Refs'
 import { addNotionMemo } from '../actions'
 import { Modal, Notice } from './ui'
 import { SaveIndicator } from './Backup'
+import NotionIdeas from './NotionIdeas'
 
 const SAMPLE = '새 프로젝트에 들어갔는데 앞자리, 뒷자리, 옆자리 사람이 다 나가고 나 혼자 남았다.'
 
@@ -149,6 +150,8 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
         </p>
         {err && <p className="flash bad">{err}</p>}
       </section>
+
+      {notionReady && <NotionIdeas eps={eps} onImported={load} />}
 
       {card && <QueueBox eps={eps} aiReady={aiReady} onChange={load} />}
 

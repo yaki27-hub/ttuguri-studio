@@ -2,7 +2,7 @@
 
 import { requireAuth } from '@/lib/auth';
 import { generateJSON, generateImage } from '@/lib/ai';
-import { listEpisodes, createEpisode, P, title, num, status, select } from '@/lib/notion';
+import { listEpisodes, createEpisode, appendText, getPageText, getEpisode, trashPage, P, title, num, status, select } from '@/lib/notion';
 import { fetchArticle } from '@/lib/article';
 
 /**
@@ -39,7 +39,41 @@ export async function addNotionMemo(memo) {
       [P.status]: status('아이디어'),
       [P.origin]: select('실제 경험'),
     });
+    // 제목은 200자까지라 긴 메모는 본문에 전체를 남긴다 (다른 기기에서 불러올 때 씀)
+    if (text.length > 200) await appendText(ep.id, text).catch(() => {});
     return { id: ep.id };
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
+/** 노션 에피소드 DB 의 ‘아이디어’ 행 (다른 기기에서 저장한 소재 메모를 이 기기 작업실로 불러올 때) */
+export async function listNotionIdeas() {
+  await requireAuth();
+  try {
+    const rows = (await listEpisodes()).filter((e) => e.status === '아이디어').sort((a, b) => (b.createdTime || '').localeCompare(a.createdTime || ''));
+    const ideas = await Promise.all(
+      rows.slice(0, 60).map(async (e) => {
+        let memo = e.title === '(제목 없음)' ? '' : e.title;
+        // 제목이 잘린 긴 메모는 본문에서 전체를 읽는다
+        if (memo.length >= 200) memo = (await getPageText(e.id).catch(() => '')) || memo;
+        return { id: e.id, memo, createdTime: e.createdTime, url: e.url };
+      }),
+    );
+    return { ideas: ideas.filter((i) => i.memo.trim()) };
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
+/** 노션 ‘아이디어’ 행을 휴지통으로. 아이디어 단계가 아닌 행(스토리·업로드 완료 등)은 지우지 않는다 */
+export async function trashNotionIdea(pageId) {
+  await requireAuth();
+  try {
+    const ep = await getEpisode(String(pageId || ''));
+    if (ep.status !== '아이디어') return { error: `‘${ep.status || '상태 없음'}’ 단계라 지우지 않았어요. 노션에서 직접 정리해 주세요.` };
+    await trashPage(ep.id);
+    return { ok: true };
   } catch (e) {
     return { error: e.message };
   }
