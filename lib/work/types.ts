@@ -260,11 +260,21 @@ export interface CharacterSettings extends Base {
   artRules?: Record<string, boolean>
   /** 컷 배경 스타일: none = 흰 바탕에 인물·핵심 물건만 (기본), simple = 옅은 색 면의 단순한 배경 */
   bgStyle?: BgStyle
+  /** 캐릭터 락: 얼굴·머리·옷·대표 소품·등신 비율 — 모든 컷·시트 프롬프트에 같은 문장으로 들어간다 */
+  characterLock?: string
+  /** 캐릭터 시트(전신 + 표정 7종) 이미지 — 레퍼런스 맨 앞에 두고 항상 첨부 */
+  sheetAssetId?: string
+  /** 이미지 프롬프트 블록별 언어 (없으면 한국어) */
+  promptLang?: Partial<Record<PromptBlockId, PromptLang>>
   /** 피그마 인스타툰 피드의 제목·워터마크 배치 — 플러그인이 완성본 프레임에서 읽어 보낸 값 (없으면 플러그인 기본값) */
   figmaLayout?: ToonLayout
 }
 
 export type BgStyle = 'none' | 'simple'
+
+/** 이미지 프롬프트 8블록 (lib/work/promptBlocks.ts) */
+export type PromptBlockId = 'format' | 'scene' | 'charLock' | 'styleLock' | 'drawing' | 'consistency' | 'dialogue' | 'contract'
+export type PromptLang = 'ko' | 'en'
 
 /** 피그마 플러그인(learnLayout)이 읽은 글꼴·크기·색·자리. 모양은 플러그인이 정하고 사이트는 그대로 저장·전달만 한다 */
 export interface ToonLayout {

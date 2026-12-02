@@ -1,15 +1,16 @@
 /* 브라우저 전용: 이미지 생성 요청에 붙일 참고 이미지 줄이기, 생성 결과를 파일로 바꾸기 */
 import { getAsset } from './repo'
 
-/** 캐릭터 레퍼런스를 긴 변 768px JPEG로 줄여 base64로 (서버 요청 한도 때문) */
-export async function referencePayload(ids: string[]) {
+/** 캐릭터 레퍼런스를 긴 변 768px JPEG로 줄여 base64로 (서버 요청 한도 때문).
+ *  캐릭터 시트(sheetId)는 그림 8개가 한 장에 있어 1280px로 덜 줄인다 */
+export async function referencePayload(ids: string[], sheetId?: string) {
   const out: { mimeType: string; data: string }[] = []
   for (const id of ids) {
     const a = await getAsset(id)
     if (!a) continue
     try {
       const bmp = await createImageBitmap(a.blob)
-      const k = Math.min(1, 768 / Math.max(bmp.width, bmp.height))
+      const k = Math.min(1, (id === sheetId ? 1280 : 768) / Math.max(bmp.width, bmp.height))
       const c = document.createElement('canvas')
       c.width = Math.round(bmp.width * k)
       c.height = Math.round(bmp.height * k)

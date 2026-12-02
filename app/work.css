@@ -550,3 +550,16 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12p
 .notion-idea-memo { margin: 0 0 6px; white-space: pre-wrap; word-break: keep-all; overflow-wrap: anywhere; }
 .notion-idea-list .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .notion-idea-list .row .muted { margin-right: auto; }
+
+/* 캐릭터 시트 · 이미지 프롬프트 블록 */
+.sheet-preview { margin-top: 10px; display: grid; gap: 8px; }
+.sheet-preview img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.block-list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.block-list li { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'name seg' 'src seg'; column-gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.block-list .block-name { grid-area: name; font-weight: 600; }
+.block-list .muted { grid-area: src; }
+.block-list .seg { grid-area: seg; display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.block-list .seg label { padding: 4px 10px; font-size: 13px; cursor: pointer; }
+.block-list .seg label.on { background: var(--text); color: var(--bg); }
+.block-list .seg input { position: absolute; opacity: 0; pointer-events: none; }
+.block-list .seg label { position: relative; }

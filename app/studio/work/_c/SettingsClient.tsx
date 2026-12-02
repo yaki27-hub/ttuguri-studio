@@ -13,9 +13,11 @@ import { CARD_DESIGN_LABEL, SEODANG_BRAND, SEODANG_STYLE, applySeodang, brandOf,
 import { AssetImage, CopyButton, Field, FilePick, Lightbox, ListField, Notice } from './ui'
 import { BackupButtons, SaveIndicator } from './Backup'
 import ArtGuideSettings from './ArtGuideSettings'
+import { CharacterSheetBox, PromptBlockSettings } from './CharacterSheet'
 
 interface Env {
   ai: { provider: string; ready: boolean; model: string }
+  image?: { ready: boolean; model: string }
   notion: { ready: boolean }
   instagram: { ready: boolean; expires: string; daysLeft: number | null; since: string }
   instagramCard: { ready: boolean; expires: string; daysLeft: number | null; since: string; tokenVar: string }
@@ -130,22 +132,25 @@ export default function SettingsClient({ env, channel = 'toon' }: { env: Env; ch
 
       <ArtGuideSettings s={s} edit={edit} />
 
+      <CharacterSheetBox s={s} edit={edit} imageReady={!!env.image?.ready} />
+
       <section className="card">
         <h2>캐릭터 레퍼런스</h2>
         {s.referenceAssetIds.length === 0 ? (
           <p className="muted small">등록 전이에요. 등록 전에는 AI가 외형을 새로 정하지 않도록 지시해요.</p>
         ) : (
-          <p className="muted small">{s.referenceAssetIds.length}장 등록 · 장면 설명과 프롬프트에 “레퍼런스 기준”으로 표시돼요. 이미지 생성 도구에는 직접 첨부해 주세요.</p>
+          <p className="muted small">{s.referenceAssetIds.length}장 등록 · Gemini 컷 생성에는 앞에서부터 4장까지 자동으로 첨부돼요{s.sheetAssetId && s.referenceAssetIds[0] === s.sheetAssetId ? ' (첫 장 = 캐릭터 시트)' : ''}. 다른 도구(Higgsfield 등)에는 직접 첨부해 주세요.</p>
         )}
         <div className="thumbs">
           {s.referenceAssetIds.map((a) => (
             <div key={a} className="thumb-item">
               <AssetImage id={a} alt="캐릭터 레퍼런스" className="thumb-img" onClick={() => setBig(a)} />
+              {a === s.sheetAssetId && <span className="tag">캐릭터 시트</span>}
               <button
                 type="button"
                 className="btn ghost small danger-text"
                 onClick={async () => {
-                  edit({ referenceAssetIds: s.referenceAssetIds.filter((x) => x !== a) }, true)
+                  edit({ referenceAssetIds: s.referenceAssetIds.filter((x) => x !== a), ...(a === s.sheetAssetId ? { sheetAssetId: undefined } : {}) }, true)
                   await saver.flush()
                   await deleteAssetIfUnused(a)
                 }}
@@ -169,6 +174,8 @@ export default function SettingsClient({ env, channel = 'toon' }: { env: Env; ch
         />
         {msg && <p className="error">{msg}</p>}
       </section>
+
+      <PromptBlockSettings s={s} edit={edit} />
 
       <section className="card">
         <div className="card-head">

@@ -101,7 +101,8 @@ export async function aiImage(prompt, refs = [], aspectRatio = '4:5') {
   const list = (Array.isArray(refs) ? refs : [])
     .slice(0, MAX_REFS)
     .filter((r) => r && /^image\/(png|jpeg|webp)$/.test(r.mimeType) && typeof r.data === 'string' && r.data.length <= MAX_REF_BYTES);
-  const ratio = aspectRatio === '1:1' ? '1:1' : '4:5';
+  // 1:1·4:5 = 컷·카드, 3:2 = 캐릭터 시트
+  const ratio = ['1:1', '4:5', '3:2'].includes(aspectRatio) ? aspectRatio : '4:5';
   try {
     return await generateImage({ prompt: text, refs: list, aspectRatio: ratio });
   } catch (e) {

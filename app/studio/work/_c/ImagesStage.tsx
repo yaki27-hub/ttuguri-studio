@@ -140,7 +140,7 @@ function ImageCard({ p, i, onBig }: { p: Panel; i: number; onBig: (id: string) =
     setErr('')
     setGen(true)
     try {
-      const refs = await referencePayload(refIds)
+      const refs = await referencePayload(refIds, card ? undefined : ws.settings.sheetAssetId)
       const r = await aiImage(genPrompt(), refs, imageMemoOf(ws.ep, ws.settings).ratio)
       if ('error' in r && r.error) throw new Error(r.error)
       const file = aiImageFile(r as { mimeType: string; data: string }, `gemini-${i + 1}`)
@@ -221,6 +221,7 @@ function ImageCard({ p, i, onBig }: { p: Panel; i: number; onBig: (id: string) =
             <CopyButton text={() => genPrompt()} label="이미지 프롬프트 복사" className="small" />
           ) : (
             <>
+              <CopyButton text={() => genPrompt()} label="Gemini 프롬프트 복사" className="small" />
               <CopyButton text={() => higgsfieldPrompt(p, i, ws.settings, imageMemoOf(ws.ep, ws.settings), shot)} label="Higgsfield 프롬프트 복사" className="small" />
               <CopyButton text={() => sceneDescription(p, i, ws.settings, imageMemoOf(ws.ep, ws.settings), shot)} label="장면 설명 복사" className="small" />
             </>

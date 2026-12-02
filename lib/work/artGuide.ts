@@ -139,7 +139,7 @@ export function densityBlock(s: Pick<CharacterSettings, 'artRules' | 'bgStyle'>,
       `- 남길 것: ${BUDGET_NONE[shot]}`,
       '- 물건과 가구는 흰 바탕 위에 놓인 것처럼, 바닥면 대신 발밑·다리 밑에 아주 옅은 그림자 하나만.',
       '- 그리지 말 것: 아래 인물 목록에 없는 사람·동료, 창밖 풍경, 식물, 천장 조명, 줄지은 책상·모니터·칸막이, 잡동사니. 장면에 꼭 필요하다고 적힌 경우만 예외.',
-      '- 열기·김·땀방울 같은 효과선은 괜찮아. 선은 깔끔하게, 색은 평평하게.',
+      '- 열기·김·땀방울 같은 효과선은 괜찮아. 색은 평평하게.',
     ]
   if (!['props3', 'dimBg', 'decoEmotion', 'readable'].some(on)) return []
   const lines = [
