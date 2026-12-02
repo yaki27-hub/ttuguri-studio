@@ -1,4 +1,4 @@
-import { SEODANG_BRAND, SEODANG_STYLE } from './cardDesign'
+import { MINT_STYLE, SEODANG_BRAND, SEODANG_STYLE } from './cardDesign'
 import { ConflictError, broadcast, db, nowISO, uid, EPISODE_STORES } from './db'
 import type {
   Activity,
@@ -537,6 +537,7 @@ export async function referencedAssetIds() {
   for (const st of await d.getAll('settings')) {
     st.referenceAssetIds.forEach((x) => ids.add(x))
     st.cardnews?.styleRefIds?.forEach((x) => ids.add(x))
+    st.cardnews?.charRefIds?.forEach((x) => ids.add(x))
   }
   return ids
 }
@@ -668,9 +669,9 @@ export function defaultSettings(): CharacterSettings {
 export function defaultCardNews(): CardNewsSettings {
   return {
     intro: 'AI 활용법과 새 소식을 직장인이 바로 써먹을 수 있게 정리하는 정보 카드뉴스 계정. 말투는 친근하지만 과장하지 않고, 한 장에 메시지 하나.',
-    ...SEODANG_STYLE,
-    design: 'eojjeoda',
-    designV: 2,
+    ...MINT_STYLE,
+    design: 'mint',
+    designV: 3,
     brand: { ...SEODANG_BRAND },
     styleRefIds: [],
     topics: CARD_TOPICS.map((t) => ({ ...t, keywords: [...t.keywords] })),
@@ -695,9 +696,19 @@ export async function getSettings(): Promise<CharacterSettings> {
   if (!saved) return defaultSettings()
   // 나중에 추가된 항목은 기본값으로 채운다
   const d = defaultSettings()
-  // 예전 기본값('master')으로 저장된 설정은 새 기본 템플릿 '어쩌다 발견'으로 한 번 옮긴다
+  // 예전 기본값('master'·'어쩌다 발견' 어두운 판)으로 저장된 설정은 새 기본 '어쩌다 발견 민트'로 한 번 옮긴다.
+  // 그림체·규칙이 예전 기본(AI 서당 먹색)이거나 비어 있으면 민트 그림체로 바꾸고, 직접 고친 글은 그대로 둔다
   const sc = saved.cardnews
-  const moved = sc && !sc.designV && (!sc.design || sc.design === 'master') ? { design: 'eojjeoda' as const, designV: 2 } : {}
+  const oldStyle = (v?: string, def?: string) => !v?.trim() || v === def
+  const moved =
+    sc && (sc.designV ?? 0) < 3 && (!sc.design || sc.design === 'master' || sc.design === 'eojjeoda')
+      ? {
+          design: 'mint' as const,
+          designV: 3,
+          ...(oldStyle(sc.imageStyle, SEODANG_STYLE.imageStyle) ? { imageStyle: MINT_STYLE.imageStyle } : {}),
+          ...(oldStyle(sc.imageRules, SEODANG_STYLE.imageRules) ? { imageRules: MINT_STYLE.imageRules } : {}),
+        }
+      : {}
   return { ...d, ...saved, imageDefaults: { ...d.imageDefaults, ...saved.imageDefaults }, cardnews: { ...d.cardnews!, ...sc, ...moved } }
 }
 

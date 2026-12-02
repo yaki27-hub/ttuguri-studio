@@ -14,7 +14,7 @@
  */
 import { ParseError } from './prompts'
 import { defaultCardNews } from './repo'
-import { brandOf, designOf, isDark, seriesBlock } from './cardDesign'
+import { brandOf, designOf, isDark, seriesBlock, usesBrand } from './cardDesign'
 import type { PanelDraftItem } from './repo'
 import type { CharacterSettings, Episode, ImageMemo, Panel, Slide } from './types'
 
@@ -86,8 +86,8 @@ export function cardSystem(s: CharacterSettings) {
   return [
     '너는 인스타그램 정보 카드뉴스 계정의 제작 보조다.',
     c.intro.trim() && `계정 소개·말투: ${c.intro.trim()}`,
-    isDark(c) && seriesBlock(brandOf(c)),
-    '공통 원칙: 원문 메모에 없는 사실·수치·제도·인용을 지어내지 않는다. 확인이 필요한 것은 따로 표시한다. 과장된 제목, 공포 마케팅, 근거 없는 단정 금지. 특정 캐릭터나 마스코트를 등장시키지 않는다.',
+    usesBrand(c) && seriesBlock(brandOf(c)),
+    `공통 원칙: 원문 메모에 없는 사실·수치·제도·인용을 지어내지 않는다. 확인이 필요한 것은 따로 표시한다. 과장된 제목, 공포 마케팅, 근거 없는 단정 금지. ${designOf(c) === 'mint' ? '글(제목·본문)에는 캐릭터를 등장시키지 않는다. 그림에만 조선 선비가 정해진 장에 나온다.' : '특정 캐릭터나 마스코트를 등장시키지 않는다.'}`,
   ]
     .filter(Boolean)
     .join('\n')
@@ -98,7 +98,19 @@ const JSON_ONLY = '\n\n출력은 아래 형식의 JSON 하나만. 설명 문장,
 const CARD_SHAPE = '{"tag":"작은 태그(없으면 빈 문자열)","headline":"제목","body":"본문","highlight":"강조(없으면 빈 문자열)","source":"출처(없으면 빈 문자열)","imageNote":"이 장 문구에 맞는 이미지 한 줄","check":"사실 확인이 필요한 수치·제도·출처(없으면 빈 문자열)"}'
 
 /** 디자인에 따라 강조·태그를 어떻게 쓰는지 */
-function designGuide(s: CharacterSettings, style: CardStyle = 'brief') {
+function designGuide(s: CharacterSettings, style: CardStyle = 'brief', count = 8) {
+  if (designOf(cardSettings(s)) === 'mint') {
+    const who = count >= 4 ? `1장(표지)·${count - 1}장(인사이트)·${count}장(마지막)` : `1장(표지)·${count}장(마지막)`
+    return [
+      '[디자인: 어쩌다 발견 민트] 모든 장이 민트 배경 광고 사진이고, 글은 사진 아래 35% 여백에 짧게 올라간다. 위 지시(글자 수·흐름)와 다르면 이 지시를 따른다.',
+      `- 흐름(${count}장에 맞게 줄이거나 합친다): 호기심(표지, 질문형 후킹) → 이슈 소개(무슨 소문·소식인가) → 기술 원리(어떻게 되는가) → 실제 연구·사례 → 기술적 한계 → 팩트체크(그래서 정말 가능한가) → 선비의 한마디(인사이트, 끝에서 둘째) → 댓글 참여 유도(마지막, 독자에게 한 가지 묻기).`,
+      '- headline: 두 줄(\\n), 줄마다 13자 안팎. 질문·반전으로 다음 장이 궁금하게(예: "2028년,\\n고양이와 대화할 수 있다고?").',
+      '- highlight: headline 안에서 형광펜으로 칠할 2~8자(글자 그대로 들어 있게). 없으면 빈 문자열.',
+      '- body: 본문 장은 2~3줄(줄바꿈 \\n로 한 줄 24자 안팎), 전체 80자 이내, 한 문단. 표지는 부제 한 줄 40자 이내. 마지막 장은 댓글로 답하고 싶어지는 질문 한 줄.',
+      '- tag: 본문 장 아래 해시태그 1~2개(예: "#뇌컴퓨터인터페이스 #반려동물"). 표지는 빈 문자열, 마지막 장은 연재 소개 한 줄(예: "조선 선비와 함께 읽는 AI 뉴스 · 어쩌다 발견").',
+      `- imageNote: 민트 단색 배경의 프리미엄 광고 사진 한 장면. 피사체는 위쪽, 아래는 빈 민트 여백. ${who}은 조선 선비(검은 갓·아이보리 한복)가 미래 기술을 취재하는 기자처럼 나오는 장면(예: "선비가 고양이에게 작은 무선 마이크를 내밀어 인터뷰하고, 고양이는 딴 곳을 본다"). 나머지 장은 사람 없이 그 장 정보를 보여주는 사물·장치·동물(예: "반투명 뇌 모형과 노트북, 민트색 파형이 커서로 이어진다"). 글자·숫자는 넣지 않는다.`,
+    ].join('\n')
+  }
   if (designOf(cardSettings(s)) === 'eojjeoda')
     return [
       '[디자인: 어쩌다 발견] 표지만 그림이 있고, 본문 장은 어두운 배경에 제목·문단·해시태그만 올라간다. 위 지시와 다르면 이 지시를 따른다.',
@@ -264,9 +276,9 @@ export function cardsPrompt(ep: Episode, s: CharacterSettings, count: number, lo
 ${sourceOf(ep)}
 
 ${cardStyleOf(ep) === 'story' ? storyGuide(count) : limitGuide(count)}
-${designGuide(s, cardStyleOf(ep))}
+${designGuide(s, cardStyleOf(ep), count)}
 - 원문 메모에 없는 수치·통계·제도·법은 지어내지 마. 일반 상식이라도 확인이 필요하면 check에 "확인 필요: …"로 적어.
-- imageNote는 그 장 문구와 정확히 맞는 그림 한 줄(사물·상황·도식 위주). 특정 캐릭터 없이. 이미지 안에는 글자를 넣지 않는다고 가정.
+- imageNote는 그 장 문구와 정확히 맞는 그림 한 줄(사물·상황·도식 위주). ${designOf(cardSettings(s)) === 'mint' ? '선비가 나오는 장은 위 디자인 지시대로.' : '특정 캐릭터 없이.'} 이미지 안에는 글자를 넣지 않는다고 가정.
 - title은 작업용 짧은 제목, hook은 표지 headline과 같아도 된다.${
     locked.length ? `\n다음 장은 잠겨 있어 바뀌지 않으니 흐름만 맞춰(같은 순서 자리에 그대로 둘 것):\n${locked.map((p) => cardLine(p, all.indexOf(p), all.length)).join('\n')}` : ''
   }${JSON_ONLY}
@@ -295,7 +307,7 @@ ${all.map((p, k) => cardLine(p, k, all.length)).join('\n')}
 
 ${task}
 ${style === 'story' ? storyGuide(all.length) : ''}
-${designGuide(s, style)}
+${designGuide(s, style, all.length)}
 원문에 없는 수치·제도는 지어내지 말고 check에 적어.${JSON_ONLY}
 {"cards":[${CARD_SHAPE.replace('{', `{"id":"${target.id}",`)}]}`
 }

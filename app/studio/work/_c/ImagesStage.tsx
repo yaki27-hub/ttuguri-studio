@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { deleteAssetIfUnused, getEpisode, patchEpisode, patchPanelMeta, putAsset, setStatus, imageMemoOf } from '@/lib/work/repo'
 import { dialogueLines, sceneDescription } from '@/lib/work/prompts'
 import { cardName, cardSettings } from '@/lib/work/cards'
-import { brandOf, coverOnlyImage, designOf } from '@/lib/work/cardDesign'
-import { applyRendered, renderEojjeoda } from '@/lib/work/cardRender'
+import { brandOf, cardRefIds, coverOnlyImage, designOf } from '@/lib/work/cardDesign'
+import { applyRendered, canRender, renderCards } from '@/lib/work/cardRender'
 import { cardGenPrompt, cutGenPrompt, higgsfieldPrompt } from '@/lib/work/imagegen'
 import { SHOTS, SHOT_HINT, SHOT_LABEL, shotPlan } from '@/lib/work/shots'
 import type { Shot } from '@/lib/work/types'
@@ -44,7 +44,7 @@ export default function ImagesStage() {
           !ws.settings.referenceAssetIds.length && <Notice kind="warn">캐릭터 레퍼런스가 아직 등록 전이에요. 설정에서 등록하면 Gemini가 그 얼굴·그림체를 따라 그려요(최대 4장 사용).</Notice>
         )}
         {!confirmed && <Notice>콘티 확정 전이에요. 첨부는 가능하지만 확정 후 작업을 권해요.</Notice>}
-        {ep.contentType === 'cardnews' && designOf(cardSettings(ws.settings)) === 'eojjeoda' && <RenderBox />}
+        {ep.contentType === 'cardnews' && canRender(designOf(cardSettings(ws.settings))) && <RenderBox />}
         <FigmaBox />
         {['confirmed_panels'].includes(ep.status) && (
           <button type="button" className="btn primary block" onClick={() => ws.act(() => setStatus(ep, 'illustrating', '이미지 작업 시작'), '이미지 작업을 시작했어요.')}>
@@ -127,14 +127,16 @@ function ImageCard({ p, i, onBig }: { p: Panel; i: number; onBig: (id: string) =
   const noArt = card && i > 0 && coverOnlyImage(cardSettings(ws.settings))
   const [gen, setGen] = useState(false)
   // 카드뉴스는 뚜구리 캐릭터 레퍼런스 대신 카드뉴스 그림체 참고 이미지를 쓴다
-  const refIds = (card ? cardSettings(ws.settings).styleRefIds : ws.settings.referenceAssetIds).slice(0, MAX_REFS)
+  // 민트 디자인의 선비 장(표지·인사이트·마지막)은 선비 레퍼런스를 앞에 붙인다
+  const cardRefs = card ? cardRefIds(cardSettings(ws.settings), i, count) : undefined
+  const refIds = (cardRefs ? cardRefs.ids : ws.settings.referenceAssetIds).slice(0, MAX_REFS)
   const refCount = refIds.length
   const plan = shotPlan(ws.b.panels)
   const shot = plan[i]?.shot ?? 'medium'
   const near = [plan[i - 1]?.shot, plan[i + 1]?.shot].filter((x): x is Shot => !!x)
   const genPrompt = () => {
     const memo = imageMemoOf(ws.ep, ws.settings)
-    return card ? cardGenPrompt(p, i, count, ws.settings, memo, refCount) : cutGenPrompt(p, i, ws.settings, memo, refCount, shot, near)
+    return card ? cardGenPrompt(p, i, count, ws.settings, memo, refCount, cardRefs?.charCount ?? 0) : cutGenPrompt(p, i, ws.settings, memo, refCount, shot, near)
   }
 
   /** Gemini로 생성 → 이 장(컷)에 첨부. 이전 이미지는 지우지 않고 ‘연결 안 된 이미지’로 보관 */
@@ -265,7 +267,7 @@ function ImageCard({ p, i, onBig }: { p: Panel; i: number; onBig: (id: string) =
 const MAX_REFS = 4
 
 
-/** 카드뉴스 완성본을 사이트에서 바로 PNG로 ('어쩌다 발견' 템플릿) — 게시 슬라이드에 붙인다 */
+/** 카드뉴스 완성본을 사이트에서 바로 PNG로 ('어쩌다 발견' 민트·어두운 판) — 게시 슬라이드에 붙인다 */
 function RenderBox() {
   const ws = useWS()
   const { ep, b } = ws
@@ -273,13 +275,14 @@ function RenderBox() {
   const [msg, setMsg] = useState('')
   const [warn, setWarn] = useState(false)
   const todo = b.panels.filter((p) => !(p.assetIsFinal && p.assetId))
-  const noCover = b.panels.length > 0 && !b.panels[0].assetId
+  const mint = designOf(cardSettings(ws.settings)) === 'mint'
+  const noArt = mint ? b.panels.filter((p) => !p.assetId).length : b.panels.length > 0 && !b.panels[0].assetId ? 1 : 0
 
   async function run() {
     setBusy(true)
     setMsg('')
     try {
-      const out = await renderEojjeoda(todo, brandOf(cardSettings(ws.settings)).series, b.panels)
+      const out = await renderCards(designOf(cardSettings(ws.settings)), todo, brandOf(cardSettings(ws.settings)).series, b.panels)
       const n = await ws.act(() => applyRendered(ep.id, b.panels, b.slides, out))
       const over = out.filter((r) => r.overflow).map((r) => cardName(b.panels.findIndex((p) => p.id === r.panelId), b.panels.length))
       setWarn(over.length > 0)
@@ -300,7 +303,7 @@ function RenderBox() {
         </button>
         <span className="muted small">피그마 없이 템플릿대로 1080×1350 · 게시 슬라이드에 바로 붙어요</span>
       </div>
-      {noCover && <p className="hint">표지 그림이 아직 없어요. 없으면 표지 위쪽이 검게 나와요.</p>}
+      {noArt > 0 && <p className="hint">{mint ? `그림이 없는 장이 ${noArt}개 있어요. 없으면 민트 단색 배경으로 나와요.` : '표지 그림이 아직 없어요. 없으면 표지 위쪽이 검게 나와요.'}</p>}
       {todo.length < b.panels.length && <p className="hint">피그마 완성본이 붙은 {b.panels.length - todo.length}장은 그리지 않고 그 완성본을 써요.</p>}
       {msg && (warn ? <Notice kind="warn">{msg}</Notice> : <p className="small">{msg}</p>)}
     </div>

@@ -291,18 +291,20 @@ export interface CardNewsSettings {
   imageRules: string
   /** 그림체 참고 이미지 (캐릭터가 아니라 색감·스타일 참고) */
   styleRefIds: string[]
+  /** 선비 캐릭터 레퍼런스 ('어쩌다 발견 민트': 표지·인사이트·마지막 장 그림에만 같이 보낸다) */
+  charRefIds?: string[]
   /** 소재 찾기 토픽·워치리스트 (카드뉴스 채널용) */
   topics?: Topic[]
   watchlist?: string[]
-  /** 디자인 템플릿 (없으면 eojjeoda) — 피그마 프레임 배치와 이미지 여백이 달라진다 */
+  /** 디자인 템플릿 (없으면 mint) — 피그마 프레임 배치와 이미지 여백이 달라진다 */
   design?: CardDesign
-  /** 2 = '어쩌다 발견' 템플릿이 기본이 된 뒤 저장한 설정 (예전 'master' 기본값을 새 기본으로 옮길 때 씀) */
+  /** 2 = '어쩌다 발견'(어두운) 기본, 3 = '어쩌다 발견 민트' 기본이 된 뒤 저장한 설정 (예전 기본값을 새 기본으로 한 번 옮길 때 씀) */
   designV?: number
   /** 머리말·꼬리말에 들어갈 계정 정보 */
   brand?: Partial<CardBrand>
 }
 
-export type CardDesign = 'eojjeoda' | 'master' | 'seodang' | 'plain'
+export type CardDesign = 'mint' | 'eojjeoda' | 'master' | 'seodang' | 'plain'
 export interface CardBrand {
   /** 계정 이름. 첫 단어가 강조색 (예: AI 서당) */
   name: string

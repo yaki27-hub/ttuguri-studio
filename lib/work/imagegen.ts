@@ -6,7 +6,7 @@
  * - 문구는 "뜻 참고용"으로만 주고, 글자·숫자·말풍선·간판·UI 글씨를 모두 금지한다.
  * - 한 장면, 한 칸, 테두리·칸 나누기 금지를 맨 앞과 맨 뒤에 두 번 적는다.
  */
-import { coverOnlyImage, isDark } from './cardDesign'
+import { SEONBI, coverOnlyImage, designOf, isDark, seonbiPage } from './cardDesign'
 import { CARD_ROLE_LABEL, cardRole, cardSettings } from './cards'
 import { RATIO_LABEL } from './prompts'
 import { SHOT_CAMERA, SHOT_LABEL } from './shots'
@@ -22,8 +22,9 @@ const ONE_FRAME = '한 장면을 한 칸에 꽉 채워 그려. 칸 나누기·�
 const noMascot = (t: string, s: CharacterSettings) => (s.characterName ? t.split(s.characterName).join('사람') : t)
 
 /** 카드뉴스 한 장 — 뚜구리 캐릭터·그림체는 쓰지 않고 카드뉴스 설정만 쓴다. refCount = 그림체 참고 이미지 수 */
-export function cardGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings, memo: ImageMemo, refCount = 0) {
+export function cardGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings, memo: ImageMemo, refCount = 0, charCount = 0) {
   const c = cardSettings(s)
+  if (designOf(c) === 'mint') return mintGenPrompt(p, i, count, s, refCount, charCount)
   const role = cardRole(i, count)
   const space =
     coverOnlyImage(c)
@@ -47,6 +48,37 @@ export function cardGenPrompt(p: Panel, i: number, count: number, s: CharacterSe
     '특정 캐릭터나 마스코트를 넣지 마.',
     '',
     `다시 한 번: ${ONE_FRAME} 글자 금지.`,
+  ]
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+/**
+ * '어쩌다 발견 민트': 4:5 꽉 찬 프리미엄 광고 사진. 피사체는 위쪽, 아래 35%는 글이 올라갈 민트 여백.
+ * 선비는 표지·인사이트(끝에서 둘째)·마지막 장에만, 나머지는 정보 중심 사물.
+ */
+function mintGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings, refCount: number, charCount: number) {
+  const c = cardSettings(s)
+  const role = cardRole(i, count)
+  const seonbi = seonbiPage(i, count)
+  const styleCount = refCount - charCount
+  return [
+    `인스타그램 카드뉴스 ${i + 1}장(${CARD_ROLE_LABEL[role]})의 배경 사진. 비율 4:5 세로 (1080×1350).`,
+    ONE_FRAME,
+    NO_TEXT,
+    '구도: 피사체는 위쪽 60% 안에 두고, 아래쪽 35%는 부드러운 파스텔 민트 단색(#D9EEE6) 바닥·배경만 이어지게 깨끗이 비워 둬(제목·본문이 올라가). 아래 여백에 사물·그림자 끝자락이 걸치지 않게.',
+    '',
+    `찍을 것: ${noMascot(p.productionNotes.trim(), s) || '아래 내용의 핵심을 한눈에 보여주는 사물이나 장면 하나'}`,
+    `(뜻 참고용 — 이 문장을 그림에 쓰지 말 것) 이 장의 내용: ${[p.scene, p.narration].filter((x) => x.trim()).join(' / ') || '(미정)'}`,
+    seonbi
+      ? `등장인물: ${SEONBI} 정확히 1명. 실사 광고 모델처럼 사실적으로.${charCount ? ` 함께 보낸 이미지 중 앞 ${charCount}장이 이 선비 레퍼런스야 — 얼굴·갓·한복을 그대로 유지해.` : ''}`
+      : '사람은 등장시키지 마(선비 포함). 정보를 보여주는 사물·장치·동물 중심의 사실적인 3D 오브젝트 사진.',
+    c.imageStyle.trim() && `스타일·톤: ${c.imageStyle.trim().replace(/\n/g, ' ')}`,
+    c.imageRules.trim() && `지킬 것:\n${c.imageRules.trim().split('\n').map((l) => `- ${l.trim().replace(/^[-•·]\s*/, '')}`).join('\n')}`,
+    styleCount > 0 ? `${charCount ? `나머지 ${styleCount}장은` : `함께 보낸 이미지 ${styleCount}장은`} 색감·조명 참고용이야. 색·빛·질감만 따르고, 그 안의 내용·인물·글자·구도는 따라 하지 마.` : '',
+    '',
+    `다시 한 번: 4:5 세로, 아래 35%는 빈 민트 여백, 글자 금지.`,
   ]
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')

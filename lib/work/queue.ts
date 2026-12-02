@@ -11,6 +11,7 @@ import {
 } from './repo'
 import { CARD_MAX, CARD_MIN, articleFactsPrompt, cardCountOf, cardPublishPrompt, cardSettings, cardsPrompt, parseArticleFacts, parseCards } from './cards'
 import { cardGenPrompt } from './imagegen'
+import { cardRefIds, coverOnlyImage } from './cardDesign'
 import { aiImageFile, referencePayload } from './imageRefs'
 import { parsePublish } from './prompts'
 import type { Article, Episode, QueueState } from './types'
@@ -125,13 +126,18 @@ export async function draftQueued(id: string, onStep: (s: string) => void = () =
 
     // ④ 장마다 배경 이미지 (이미지가 없는 장만). 한 장이 실패해도 나머지는 계속
     if (opts.images && panels.some((p) => !p.assetId)) {
-      const refs = await referencePayload(cardSettings(settings).styleRefIds.slice(0, 4))
+      const cn = cardSettings(settings)
       const memo = imageMemoOf(ep, settings)
       let failed = 0
       for (const [i, p] of panels.entries()) {
         if (p.assetId) continue
+        // '어쩌다 발견' 어두운 판은 표지만 그림
+        if (i > 0 && coverOnlyImage(cn)) continue
         onStep(`이미지 ${i + 1}/${panels.length}`)
-        const r = await aiImage(cardGenPrompt(p, i, panels.length, settings, memo, refs.length), refs, memo.ratio)
+        // 민트 디자인의 선비 장(표지·인사이트·마지막)은 선비 레퍼런스를 같이 보낸다
+        const { ids, charCount } = cardRefIds(cn, i, panels.length)
+        const refs = await referencePayload(ids)
+        const r = await aiImage(cardGenPrompt(p, i, panels.length, settings, memo, refs.length, charCount), refs, memo.ratio)
         if ('error' in r && r.error) {
           failed += 1
           continue

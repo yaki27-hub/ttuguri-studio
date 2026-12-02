@@ -4,6 +4,7 @@ import { FORMAT_LABEL } from '@/lib/work/format'
 import { dialogueLines } from '@/lib/work/prompts'
 import { cardName, cardSettings, cardStyleOf, overLimits } from '@/lib/work/cards'
 import { brandOf, designOf } from '@/lib/work/cardDesign'
+import { mintTitleSize } from '@/lib/work/cardRender'
 import type { Panel } from '@/lib/work/types'
 import { AssetImage } from './ui'
 import { useWS } from './Workspace'
@@ -13,6 +14,7 @@ export default function Preview() {
   const { ep, b, story, settings } = useWS()
   const cn = cardSettings(settings)
   const eoj = designOf(cn) === 'eojjeoda'
+  const mint = designOf(cn) === 'mint'
   if (b.slides.length)
     return (
       <div className="preview">
@@ -43,7 +45,9 @@ export default function Preview() {
             {b.panels.map((p, i) => (
               <li key={p.id} className={i === 0 ? 'cover' : ''}>
                 {/* 글자 포함 최종 이미지(피그마 완성본)는 그대로 보여 주고, 앱 글자를 겹쳐 그리지 않는다 */}
-                {eoj && !(p.assetId && p.assetIsFinal) ? (
+                {mint && !(p.assetId && p.assetIsFinal) ? (
+                  <MintCard p={p} i={i} n={b.panels.length} series={brandOf(cn).series} />
+                ) : eoj && !(p.assetId && p.assetIsFinal) ? (
                   <EojCard p={p} i={i} n={b.panels.length} series={brandOf(cn).series} />
                 ) : (
                   <div className={`pv-card ${p.assetId && p.assetIsFinal ? 'final' : ''}`}>
@@ -151,6 +155,38 @@ function EojCard({ p, i, n, series }: { p: Panel; i: number; n: number; series: 
         </span>
       </div>
       <i className="eoj-rule bottom" />
+    </div>
+  )
+}
+
+/** '어쩌다 발견 민트' 미리보기 (1080×1350 좌표를 카드 폭에 맞춰 줄인다 · lib/work/cardRender renderMint 와 짝) */
+function MintCard({ p, i, n, series }: { p: Panel; i: number; n: number; series: string }) {
+  const [a, hl, z] = accentParts(p.scene || '제목 미정', p.direction, false)
+  const cover = i === 0
+  const tag = p.dialogue.trim()
+  const src = p.action.trim()
+  const foot = cover ? '' : tag || (src ? `출처 · ${src}` : '')
+  const nn = (x: number) => String(x).padStart(2, '0')
+  return (
+    <div className={`mint ${cover ? 'cover' : ''}`}>
+      {p.assetId ? <AssetImage id={p.assetId} alt={`${i + 1}장 그림`} className="mint-img" /> : <div className="mint-img mint-noimg">{cover ? '표지 그림' : `${i + 1}장 그림`}</div>}
+      <div className="mint-fade" />
+      <div className="mint-stack">
+        <span className="mint-pill">{series || '어쩌다 발견'}</span>
+        <b className="mint-title" style={{ fontSize: `calc(${mintTitleSize(p.scene || '제목 미정', cover)} * var(--m))` }}>
+          {a}
+          {hl && <mark>{hl}</mark>}
+          {z}
+        </b>
+        {p.narration.trim() && <span className="mint-body">{p.narration.trim().replace(/\n\s*\n/g, '\n')}</span>}
+        {!cover && tag && src && <span className="mint-src">출처 · {src}</span>}
+      </div>
+      <div className="mint-foot">
+        <span className={tag ? '' : 'dim'}>{foot}</span>
+        <span className="dim">
+          {nn(i + 1)}/{nn(n)}
+        </span>
+      </div>
     </div>
   )
 }

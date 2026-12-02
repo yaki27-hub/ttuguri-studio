@@ -5,7 +5,8 @@
  * 원본 좌표는 864×1080 (피그마 1080×1350 의 0.8배) → k = W/864 로 키운다. 셋 중 하나를 고치면 나머지도 맞출 것.
  */
 import { deleteAssetIfUnused, getAsset, newSlide, putAsset, saveSlides } from './repo'
-import type { Panel, Slide } from './types'
+import type { CardDesign, Panel, Slide } from './types'
+import { MINT } from './cardDesign'
 
 export const RENDER_W = 1080
 export const RENDER_H = 1350
@@ -119,8 +120,12 @@ interface Block {
   font: Font
   lineH: number
   color: string
-  /** 이 범위는 강조색 */
+  /** 이 범위는 강조 */
   accent?: [number, number]
+  /** 강조 글자색 (없으면 청록) */
+  hot?: string
+  /** 강조를 형광펜(글자 뒤 띠)으로 칠할 색 — 있으면 글자색은 그대로 */
+  mark?: string
   width: number
 }
 
@@ -147,9 +152,15 @@ function draw(g: Ctx, b: Block, x: number, top: number, align: 'left' | 'right' 
       const seg = b.text.slice(cuts[k], cuts[k + 1])
       if (!seg) continue
       const hot = b.accent && cuts[k] >= b.accent[0] && cuts[k] < b.accent[1]
-      g.fillStyle = hot ? C.accent : b.color
+      const sw = measure(g, seg)
+      if (hot && b.mark) {
+        const lt = top + i * b.lineH
+        g.fillStyle = b.mark
+        g.fillRect(cx - 4, lt + b.lineH * 0.48, sw + 8, b.lineH * 0.4)
+      }
+      g.fillStyle = hot && !b.mark ? b.hot ?? C.accent : b.color
       g.fillText(seg, cx, y)
-      cx += measure(g, seg)
+      cx += sw
     }
   })
   return height
@@ -176,16 +187,16 @@ function roundRect(g: Ctx, x: number, y: number, w: number, h: number, r: number
 }
 
 /** 청록 알약 (183×44, 글이 길면 늘어남). 돌려주는 값: 폭 */
-function pill(g: Ctx, text: string, k: number, at: { x?: number; cx?: number; y: number }) {
+function pill(g: Ctx, text: string, k: number, at: { x?: number; cx?: number; y: number }, color = { bg: C.accent, ink: C.black, minW: 183 }) {
   const f: Font = { weight: W8.heavy, size: 26 * k, spacing: -0.5 * k }
   setFont(g, f)
-  const w = Math.max(183 * k, measure(g, text) + 40 * k)
+  const w = Math.max(color.minW * k, measure(g, text) + 40 * k)
   const h = 44 * k
   const x = at.cx !== undefined ? at.cx - w / 2 : at.x!
-  g.fillStyle = C.accent
+  g.fillStyle = color.bg
   roundRect(g, x, at.y, w, h, h / 2)
   g.fill()
-  g.fillStyle = C.black
+  g.fillStyle = color.ink
   g.textAlign = 'center'
   g.textBaseline = 'alphabetic'
   g.fillText(text, x + w / 2, baseline(g, at.y, h))
@@ -194,7 +205,7 @@ function pill(g: Ctx, text: string, k: number, at: { x?: number; cx?: number; y:
 }
 
 /** 그림을 칸에 꽉 차게 (object-fit: cover) */
-function cover(g: Ctx, img: ImageBitmap, w: number, h: number) {
+function coverFit(g: Ctx, img: ImageBitmap, w: number, h: number) {
   const s = Math.max(w / img.width, h / img.height)
   const dw = img.width * s
   const dh = img.height * s
@@ -261,7 +272,7 @@ async function renderOne(p: Panel, i: number, n: number, series: string): Promis
       g.beginPath()
       g.rect(0, 0, W, heroH)
       g.clip()
-      cover(g, img, W, heroH)
+      coverFit(g, img, W, heroH)
       g.restore()
       img.close()
     }
@@ -361,6 +372,148 @@ async function renderOne(p: Panel, i: number, n: number, series: string): Promis
 
   const blob = await new Promise<Blob>((res, rej) => c.toBlob((x) => (x ? res(x) : rej(new Error('PNG를 만들지 못했어요.'))), 'image/png'))
   return { panelId: p.id, blob, overflow }
+}
+
+/**
+ * '어쩌다 발견 민트' 한 장 (1080×1350 좌표 그대로). 미리보기 app/work.css .mint · 플러그인 buildMint 와 같은 값.
+ *   그림 꽉 채움 → 아래 민트 덧칠(760~1000 사이 서서히) → 아래에서 위로: 해시태그·쪽수(1262) · 본문 · 제목(강조는 세이지 형광펜) · 연재 알약
+ */
+/** 제목 강조 형광펜 (세이지 #83B8A8 반투명 — 민트 위에서 보이게) */
+export const MINT_MARK = 'rgba(131,184,168,0.6)'
+
+export const MINT_LAYOUT = {
+  X: 72,
+  IW: 936,
+  fadeTop: 760,
+  fadeFull: 1000,
+  fadeAlpha: 0.92,
+  footY: 1262,
+  stackBottom: 1226,
+  /** 글 묶음이 이 위로 올라가면 본문 글자를 줄인다 */
+  stackTop: 700,
+  dim: '#4F7A70',
+}
+
+/** 제목 크기: 가장 긴 줄 글자 수로 (표지는 더 크게) */
+export const mintTitleSize = (head: string, cover: boolean) => {
+  const longest = Math.max(0, ...head.split('\n').map((l) => l.length))
+  return cover ? (longest <= 13 ? 80 : longest <= 17 ? 68 : 58) : longest <= 13 ? 64 : longest <= 17 ? 56 : 50
+}
+
+/** 본문 단계 [글자, 줄높이] — 넘치면 다음 단계로 */
+export const MINT_BODY: [number, number][] = [
+  [32, 50],
+  [29, 45],
+  [26, 40],
+]
+
+async function renderMint(p: Panel, i: number, n: number, series: string): Promise<RenderedCard> {
+  const L = MINT_LAYOUT
+  const W = RENDER_W
+  const H = RENDER_H
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const g = c.getContext('2d')!
+  const cover = i === 0
+  const head = p.scene.trim()
+  const body = p.narration.trim()
+  const tag = p.dialogue.trim()
+  const src = p.action.trim()
+  let overflow = false
+
+  g.fillStyle = MINT.bg
+  g.fillRect(0, 0, W, H)
+  const img = await heroOf(p)
+  if (img) {
+    coverFit(g, img, W, H)
+    img.close()
+  }
+  // 아래 글 자리: 민트로 서서히 덮는다 (그림 아래가 비어 있지 않아도 읽히게)
+  const grad = g.createLinearGradient(0, L.fadeTop, 0, L.fadeFull)
+  grad.addColorStop(0, 'rgba(217,238,230,0)')
+  grad.addColorStop(1, `rgba(217,238,230,${L.fadeAlpha})`)
+  g.fillStyle = grad
+  g.fillRect(0, L.fadeTop, W, L.fadeFull - L.fadeTop)
+  g.fillStyle = `rgba(217,238,230,${L.fadeAlpha})`
+  g.fillRect(0, L.fadeFull, W, H - L.fadeFull)
+
+  // 맨 아래 줄: 해시태그(없으면 출처) · 쪽수
+  const footText = cover ? '' : tag || (src ? `출처 · ${src}` : '')
+  const pageW = (() => {
+    setFont(g, { weight: W8.medium, size: 24 })
+    return measure(g, `${String(i + 1).padStart(2, '0')}/${String(n).padStart(2, '0')}`)
+  })()
+  g.fillStyle = L.dim
+  g.textAlign = 'right'
+  g.fillText(`${String(i + 1).padStart(2, '0')}/${String(n).padStart(2, '0')}`, L.X + L.IW, baseline(g, L.footY, 30))
+  g.textAlign = 'left'
+  if (footText) {
+    const f: Font = { weight: W8.medium, size: 26 }
+    setFont(g, f)
+    const maxW = L.IW - pageW - 32
+    const w = measure(g, footText)
+    if (w > maxW) f.size = Math.max(18, Math.floor((f.size * maxW) / w))
+    setFont(g, f)
+    g.fillStyle = tag ? MINT.deep : L.dim
+    g.fillText(footText, L.X, baseline(g, L.footY, 30))
+  }
+
+  let bottom = L.stackBottom
+  if (!cover && tag && src) {
+    const sb: Block = { text: `출처 · ${src}`, font: { weight: W8.medium, size: 21 }, lineH: 28, color: L.dim, width: L.IW }
+    const h = layout(g, sb).height
+    draw(g, sb, L.X, bottom - h)
+    bottom -= h + 14
+  }
+
+  const size = mintTitleSize(head, cover)
+  const title: Block | undefined = head
+    ? { text: head, font: { weight: W8.heavy, size, spacing: -1.5 }, lineH: Math.round(size * 1.24), color: MINT.deep, width: L.IW, accent: accentRange(head, p.direction, false), mark: MINT_MARK }
+    : undefined
+  const titleH = title ? layout(g, title).height : 0
+
+  // 본문: 넘치면 줄인다
+  let bodyB: Block | undefined
+  let bodyH = 0
+  if (body) {
+    const steps = cover ? ([[34, 52], [31, 47], [28, 42]] as [number, number][]) : MINT_BODY
+    for (const [bs, bl] of steps) {
+      bodyB = { text: body.replace(/\n\s*\n/g, '\n'), font: { weight: W8.regular, size: bs, spacing: -0.5 }, lineH: bl, color: MINT.deep, width: L.IW }
+      bodyH = layout(g, bodyB).height
+      const top = bottom - bodyH - (title ? 22 + titleH : 0) - 18 - 44
+      if (top >= L.stackTop) break
+      if (bs === steps[steps.length - 1][0]) overflow = true
+    }
+  }
+  let y = bottom
+  if (bodyB) {
+    y -= bodyH
+    draw(g, bodyB, L.X, y)
+    y -= 22
+  }
+  if (title) {
+    y -= titleH
+    draw(g, title, L.X, y)
+    y -= 18
+  }
+  pill(g, series, 1, { x: L.X, y: y - 44 }, { bg: MINT.deep, ink: MINT.ivory, minW: 0 })
+
+  const blob = await new Promise<Blob>((res, rej) => c.toBlob((x) => (x ? res(x) : rej(new Error('PNG를 만들지 못했어요.'))), 'image/png'))
+  return { panelId: p.id, blob, overflow }
+}
+
+/** PNG로 바로 만들 수 있는 디자인 */
+export const canRender = (d: CardDesign) => d === 'mint' || d === 'eojjeoda'
+
+/** 디자인에 맞게 장들을 PNG로. all: 그 편의 전체 장 (쪽수·표지 판단용), panels: 그릴 장 */
+export async function renderCards(design: CardDesign, panels: Panel[], series: string, all: Panel[] = panels): Promise<RenderedCard[]> {
+  if (design !== 'mint') return renderEojjeoda(panels, series, all)
+  const text = panels.map((p) => [p.scene, p.narration, p.direction, p.dialogue, p.action].join(' ')).join(' ') + series + '출처 · 0123456789/'
+  await loadFonts(text)
+  const out: RenderedCard[] = []
+  for (const p of panels) out.push(await renderMint(p, all.findIndex((x) => x.id === p.id), all.length, series || '어쩌다 발견'))
+  return out
 }
 
 /** 장들을 PNG로. all: 그 편의 전체 장 (쪽수·표지 판단용), panels: 그릴 장 */

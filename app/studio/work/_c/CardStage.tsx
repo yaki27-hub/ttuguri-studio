@@ -188,7 +188,9 @@ function CardEditor({ p, i, count, onMove }: { p: Panel; i: number; count: numbe
   const L = limitsOf(style)[role]
   const F = CARD_FIELD_LABEL[role]
   const seodang = isDark(cardSettings(ws.settings))
-  const eoj = designOf(cardSettings(ws.settings)) === 'eojjeoda'
+  const mint = designOf(cardSettings(ws.settings)) === 'mint'
+  // 아래 해시태그 줄을 쓰는 디자인 (어쩌다 발견 어두운 판·민트)
+  const eoj = mint || designOf(cardSettings(ws.settings)) === 'eojjeoda'
   const [op, setOp] = useState<CardOp>()
   const [request, setRequest] = useState('')
   const [history, setHistory] = useState(false)
@@ -233,7 +235,7 @@ function CardEditor({ p, i, count, onMove }: { p: Panel; i: number; count: numbe
         <Field label={F.headline} value={p.scene} readOnly={p.locked} rows={1} onChange={(v) => edit({ scene: v })} className="wide dialogue" hint={<Count v={p.scene} max={L.headline} />} />
         <Field label={story && role !== 'cover' ? `${F.body} (문단은 빈 줄로)` : F.body} value={p.narration} readOnly={p.locked} rows={story && role !== 'cover' ? 6 : 2} onChange={(v) => edit({ narration: v })} className="wide" hint={<Count v={p.narration} max={L.body} />} />
         <Field
-          label={seodang ? '제목 강조 단어 (청록색으로 칠할 부분)' : '강조 한 줄 (선택)'}
+          label={mint ? '제목 강조 (세이지 형광펜으로 칠할 부분, 선택)' : seodang ? '제목 강조 단어 (청록색으로 칠할 부분)' : '강조 한 줄 (선택)'}
           value={p.direction}
           readOnly={p.locked}
           rows={1}

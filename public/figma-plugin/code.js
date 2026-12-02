@@ -4,6 +4,7 @@
 //  v4: 카드뉴스 기본 템플릿 '어쩌다 발견' (buildEojjeoda)
 //  v5: 인스타툰 릴스 9:16 레이아웃 (buildReels) · 가이드 레이어는 완성본 PNG에서 뺀다
 //  v6: 인스타툰 마감(그림 설정 6번) — 워터마크 왼쪽 위, 컷 번호·시리즈 배지 오른쪽 위, 굵은 고딕 갈색 제목, 손글씨 대사 말풍선
+//  v8: 카드뉴스 '어쩌다 발견 민트' (buildMint) — 모든 장 그림 + 아래 민트 여백에 알약·제목·본문·해시태그
 //  v7: 피드 제목·워터마크 배치를 완성본(11.28)에서 잰 값으로 · 완성본을 보낼 때 고친 글꼴·자리를 읽어 다음 내보내기에 씀 · 제목 [단어] 강조색
 //  ② 다 만든 프레임을 PNG + 최종 글자로 묶어 사이트로 돌려보낸다 (lib/work/figmaImport.ts)
 // 프레임·글자 레이어에는 pluginData 로 편 id·장 id·글자 자리를 기억해 둔다.
@@ -12,7 +13,7 @@ figma.showUI(__html__, { width: 360, height: 420 });
 
 const KEY = 'ttuguri';
 /** 플러그인 버전 — lib/work/figmaExport.ts FIGMA_PLUGIN_VERSION · ui.html 제목 · manifest.json name 과 같이 올릴 것 */
-const PLUGIN_VERSION = 7;
+const PLUGIN_VERSION = 8;
 
 const ACCENT = { r: 0x79 / 255, g: 0x56 / 255, b: 0xce / 255 };
 const INK = { r: 0.12, g: 0.12, b: 0.14 };
@@ -81,6 +82,7 @@ async function build(data) {
   if (data.layout === 'reels') return buildReels(data);
   if (data.contentType === 'instatoon' && data.style) return buildToonFeed(data);
   if (data.contentType === 'cardnews' && data.design === 'eojjeoda') return buildEojjeoda(data);
+  if (data.contentType === 'cardnews' && data.design === 'mint') return buildMint(data);
   if (data.contentType === 'cardnews' && data.design === 'master') {
     const r = await buildMaster(data);
     if (r) return r;
@@ -1343,6 +1345,167 @@ async function buildEojjeoda(data) {
 
   const r = finish(frames, data, W, H, startX, fonts.heavy.family, true);
   return shrunk ? `${r} · 본문이 넘치는 장 ${shrunk}개는 글을 줄여 주세요.` : r;
+}
+
+/* ───────── 카드뉴스 '어쩌다 발견 민트' ─────────
+ * 1080×1350 좌표 그대로 (lib/work/cardRender.ts MINT_LAYOUT · app/work.css .mint 와 짝)
+ * 그림 꽉 채움 → 아래 민트 덧칠 → 아래에서 위로 쌓기: 해시태그·쪽수(1262) · 출처 · 본문 · 제목 · 연재 알약
+ */
+const MT = { bg: hex('#D9EEE6'), deep: hex('#244B43'), ivory: hex('#F6F3EB'), dim: hex('#4F7A70') };
+const ML = { X: 72, IW: 936, fadeTop: 760, fadeFull: 1000, alpha: 0.92, footY: 1262, stackBottom: 1226, stackTop: 700 };
+
+function mintTitleSize(head, cover) {
+  const longest = Math.max(0, ...head.split('\n').map((l) => l.length));
+  return cover ? (longest <= 13 ? 80 : longest <= 17 ? 68 : 58) : longest <= 13 ? 64 : longest <= 17 ? 56 : 50;
+}
+
+function mintPill(parent, text, fonts, k) {
+  const f = figma.createFrame();
+  f.name = '연재 알약';
+  f.layoutMode = 'HORIZONTAL';
+  f.primaryAxisSizingMode = 'AUTO';
+  f.counterAxisSizingMode = 'FIXED';
+  f.primaryAxisAlignItems = 'CENTER';
+  f.counterAxisAlignItems = 'CENTER';
+  f.paddingLeft = f.paddingRight = Math.round(20 * k);
+  f.cornerRadius = 22 * k;
+  f.fills = [solid(MT.deep)];
+  parent.appendChild(f);
+  ejText(f, { name: '연재', text: text || '어쩌다 발견', font: fonts.heavy, size: 26 * k, color: MT.ivory, spacing: -0.5 * k });
+  f.resize(f.width, 44 * k);
+  return f;
+}
+
+/** 강조: 세이지 형광펜 (두꺼운 밑줄). 밑줄 꾸미기를 못 쓰는 피그마면 진한 초록 글씨로 */
+function mintAccent(node, accent, size) {
+  const t = node.characters;
+  const w = (accent || '').trim();
+  const k = w ? t.indexOf(w) : -1;
+  if (k < 0) return;
+  try {
+    node.setRangeTextDecoration(k, k + w.length, 'UNDERLINE');
+    node.setRangeTextDecorationThickness(k, k + w.length, { unit: 'PIXELS', value: Math.round(size * 0.42) });
+    node.setRangeTextDecorationOffset(k, k + w.length, { unit: 'PIXELS', value: -Math.round(size * 0.3) });
+    node.setRangeTextDecorationColor(k, k + w.length, { value: { type: 'SOLID', color: hex('#AAD0C4') } });
+    node.setRangeTextDecorationSkipInk(k, k + w.length, false);
+  } catch (e) {
+    node.setRangeFills(k, k + w.length, [solid(hex('#1F7A63'))]);
+  }
+}
+
+async function buildMint(data) {
+  const fonts = await eojFonts();
+  const W = data.width;
+  const H = data.height;
+  const k = W / 1080;
+  const X = ML.X * k;
+  const IW = ML.IW * k;
+  const series = (data.brand && data.brand.series) || '어쩌다 발견';
+  const startX = rightEdge();
+  const frames = [];
+  const n = data.frames.length;
+  const nn = (x) => String(x).padStart(2, '0');
+  let shrunk = 0;
+
+  data.frames.forEach((f, i) => {
+    const cover = i === 0;
+    const frame = figma.createFrame();
+    frame.name = f.name;
+    frame.resize(W, H);
+    frame.x = startX + i * (W + GAP);
+    frame.y = 0;
+    frame.clipsContent = true;
+    frame.fills = [solid(MT.bg)];
+    frame.setPluginData(KEY, JSON.stringify({ episodeId: data.episodeId || '', panelId: f.panelId || '', title: data.title || '', contentType: data.contentType || '' }));
+    const by = (role) => f.texts.find((t) => t.role === role);
+    const head = by('headline');
+    const body = by('body');
+    const accent = (by('highlight') || {}).text || '';
+    const tag = cover ? null : by('tag');
+    const src = cover ? null : by('source');
+
+    if (f.image && f.image.base64) {
+      const img = figma.createImage(figma.base64Decode(f.image.base64));
+      ejRect(frame, '이미지', 0, 0, W, H, [{ type: 'IMAGE', imageHash: img.hash, scaleMode: 'FILL' }]);
+    }
+    const mintA = (a) => ({ r: MT.bg.r, g: MT.bg.g, b: MT.bg.b, a });
+    ejRect(frame, '아래 민트', 0, ML.fadeTop * k, W, H - ML.fadeTop * k, [
+      {
+        type: 'GRADIENT_LINEAR',
+        gradientTransform: [
+          [0, 1, 0],
+          [-1, 0, 1],
+        ],
+        gradientStops: [
+          { position: 0, color: mintA(0) },
+          { position: (ML.fadeFull - ML.fadeTop) / (1350 - ML.fadeTop), color: mintA(ML.alpha) },
+          { position: 1, color: mintA(ML.alpha) },
+        ],
+      },
+    ]);
+
+    // 맨 아래 줄
+    const footY = ML.footY * k;
+    const pg = ejText(frame, { name: '쪽수', text: `${nn(i + 1)}/${nn(n)}`, font: fonts.medium, size: 24 * k, color: MT.dim });
+    pg.x = X + IW - pg.width;
+    pg.y = footY + 2 * k;
+    const footText = tag ? tag.text : src ? src.text : '';
+    if (footText) {
+      const ft = ejText(frame, { name: tag ? '해시태그' : '출처', text: tag ? footText : `출처 · ${footText}`, font: fonts.medium, size: 26 * k, color: tag ? MT.deep : MT.dim, field: (tag || src).field });
+      if (!tag) ft.setPluginData('prefix', '출처 · ');
+      ft.x = X;
+      ft.y = footY;
+      const maxW = IW - pg.width - 32 * k;
+      if (ft.width > maxW) ft.fontSize = Math.max(18 * k, Math.floor((ft.fontSize * maxW) / ft.width));
+    }
+
+    let bottom = ML.stackBottom * k;
+    if (tag && src) {
+      const st = ejText(frame, { name: '출처', text: `출처 · ${src.text}`, font: fonts.medium, size: 21 * k, line: 28 * k, color: MT.dim, width: IW, field: src.field });
+      st.setPluginData('prefix', '출처 · ');
+      st.x = X;
+      st.y = bottom - st.height;
+      bottom = st.y - 14 * k;
+    }
+
+    // 제목 높이를 먼저 재고, 본문은 넘치면 줄인다
+    let t = null;
+    if (head) {
+      const size = mintTitleSize(head.text, cover);
+      t = ejText(frame, { name: '제목', text: head.text, font: fonts.heavy, size: size * k, line: Math.round(size * 1.24) * k, spacing: -1.5 * k, color: MT.deep, width: IW, field: head.field });
+      mintAccent(t, accent, size * k);
+    }
+    const titleH = t ? t.height : 0;
+    let b = null;
+    if (body) {
+      const steps = cover ? [[34, 52], [31, 47], [28, 42]] : [[32, 50], [29, 45], [26, 40]];
+      for (const [bs, bl] of steps) {
+        if (b) b.remove();
+        b = ejText(frame, { name: '본문', text: body.text.replace(/\n\s*\n/g, '\n'), font: fonts.regular, size: bs * k, line: bl * k, spacing: -0.5 * k, color: MT.deep, width: IW, field: body.field });
+        const top = bottom - b.height - (t ? 22 * k + titleH : 0) - 18 * k - 44 * k;
+        if (top >= ML.stackTop * k) break;
+        if (bs === steps[steps.length - 1][0]) shrunk += 1;
+      }
+    }
+    let y = bottom;
+    if (b) {
+      b.x = X;
+      b.y = y - b.height;
+      y = b.y - 22 * k;
+    }
+    if (t) {
+      t.x = X;
+      t.y = y - t.height;
+      y = t.y - 18 * k;
+    }
+    const pill = mintPill(frame, series, fonts, k);
+    pill.x = X;
+    pill.y = y - pill.height;
+    frames.push(frame);
+  });
+
+  const r = finish(frames, data, W, H, startX, fonts.heavy.family);
+  return shrunk ? `${r} · 글이 넘치는 장 ${shrunk}개는 본문을 줄여 주세요.` : r;
 }
 
 /** 프레임 글자 → 사이트 글자: 붙인 머리말('출처 · ')을 떼고, 문단(\n)·줄바꿈(U+2028)을 사이트 표기(\n\n · \n)로 되돌린다 */
