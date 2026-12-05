@@ -318,7 +318,7 @@ ${panels.map(panelLine).join('\n')}
 슬라이드(id와 연결된 컷):
 ${slides.map((sl, i) => `${i + 1}. ${sl.id} (${sl.kind === 'cover' ? '표지' : '본문'}) 컷: ${sl.panelIds.join(', ') || '없음'}`).join('\n')}
 
-짧은 캡션 1안(해시태그 제외), 자연스러운 댓글 유도 질문(선택, 억지스러우면 빈 문자열), 관련 해시태그 5~10개(# 없이), 슬라이드별 대체텍스트 초안. 실명·회사명 노출 금지.${JSON_ONLY}
+짧은 캡션 1안(해시태그 제외), 자연스러운 댓글 유도 질문(선택, 억지스러우면 빈 문자열), 관련 해시태그 5~10개(# 없이), 슬라이드별 대체텍스트 초안(slides는 위 슬라이드 ${slides.length}개에 하나씩, 정확히 ${slides.length}개). 실명·회사명 노출 금지.${JSON_ONLY}
 {"caption":"","question":"","hashtags":[""],"slides":[{"slideId":"","altText":""}]}`
 }
 
@@ -596,6 +596,12 @@ export function parsePublish(raw: unknown, slideIds: string[]): PublishOut {
       if (slideId) used.add(slideId)
       slides.push({ slideId, altText })
     })
+  }
+  // 슬라이드가 있으면 그 수만큼만: 짝이 안 맞는 남는 대체텍스트(지운 장 몫 등)는 버린다.
+  if (slideIds.length) {
+    const kept = slides.filter((x) => x.slideId)
+    slides.length = 0
+    slides.push(...kept.slice(0, slideIds.length))
   }
   const out = {
     caption: str(raw, 'caption', errs, true),
