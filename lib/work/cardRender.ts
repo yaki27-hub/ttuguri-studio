@@ -544,16 +544,20 @@ export async function applyRendered(episodeId: string, panels: Panel[], slides: 
     assetOf.set(r.panelId, a.id)
   }
   for (const p of panels) if (p.assetIsFinal && p.assetId && !assetOf.has(p.id)) assetOf.set(p.id, p.assetId)
-  const old: string[] = []
-  let next: Slide[]
-  if (slides.length) {
-    next = slides.map((s) => {
-      const id = s.panelIds.length === 1 ? assetOf.get(s.panelIds[0]) : undefined
-      if (!id) return s
-      if (s.assetId && s.assetId !== id) old.push(s.assetId)
-      return { ...s, assetId: id, isFinalImage: true }
-    })
-  } else next = panels.map((p, i) => newSlide(episodeId, i + 1, 'content', [p.id], assetOf.get(p.id)))
+  // 슬라이드를 지금 장 순서·장 수에 맞춘다: 장마다 한 장 (대체텍스트는 그 장의 기존 슬라이드에서 이어받음).
+  // 지운 장의 슬라이드는 빼고, 장과 연결 안 된 슬라이드(직접 넣은 이미지)는 뒤에 그대로 둔다
+  const live = new Set(panels.map((p) => p.id))
+  const byPanel = new Map<string, Slide>()
+  for (const s of slides) if (s.panelIds.length === 1 && live.has(s.panelIds[0]) && !byPanel.has(s.panelIds[0])) byPanel.set(s.panelIds[0], s)
+  const next: Slide[] = panels.map((p, i) => {
+    const s = byPanel.get(p.id)
+    const id = assetOf.get(p.id)
+    if (!s) return newSlide(episodeId, i + 1, 'content', [p.id], id)
+    return id ? { ...s, order: i + 1, assetId: id, isFinalImage: true } : { ...s, order: i + 1 }
+  })
+  for (const s of slides) if (!s.panelIds.length) next.push(s)
+  const kept = new Set(next.map((s) => s.assetId).filter(Boolean))
+  const old = slides.map((s) => s.assetId).filter((x): x is string => !!x && !kept.has(x))
   await saveSlides(episodeId, next)
   // 지난번에 그린 PNG는 다른 데서 안 쓰면 지운다
   for (const id of old) await deleteAssetIfUnused(id)
