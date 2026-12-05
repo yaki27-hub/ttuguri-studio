@@ -18,6 +18,8 @@ import { addNotionMemo } from '../actions'
 import { Modal, Notice } from './ui'
 import { SaveIndicator } from './Backup'
 import NotionIdeas from './NotionIdeas'
+import CarouselMaker from './CarouselMaker'
+import CardBoard from './CardBoard'
 
 const SAMPLE = '새 프로젝트에 들어갔는데 앞자리, 뒷자리, 옆자리 사람이 다 나가고 나 혼자 남았다.'
 
@@ -37,6 +39,7 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
   const [scheduled, setScheduled] = useState(false)
   const [sort, setSort] = useState<'updated' | 'scheduled'>('updated')
   const [del, setDel] = useState<Episode>()
+  const [view, setView] = useState<'board' | 'list'>('board')
   const ctype: ContentType = card ? 'cardnews' : 'instatoon'
   const [refs, setRefs] = useState<Reference[] | null>(null)
   const [openRef, setOpenRef] = useState<Reference>()
@@ -101,8 +104,10 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
         <SaveIndicator />
       </header>
 
+      {card && <CarouselMaker refs={refs} aiReady={aiReady} onChange={load} />}
+
       <section className="card">
-        <h2>{card ? '알려 줄 내용 메모, 또는 링크' : '있었던 일 한두 문장, 또는 링크'}</h2>
+        <h2>{card ? '직접 메모, 또는 링크 저장' : '있었던 일 한두 문장, 또는 링크'}</h2>
         <p className="muted small">글을 쓰면 소재 메모로, 게시물 링크를 붙이면 레퍼런스로 저장해요.</p>
         <form
           className="memo-form"
@@ -157,10 +162,21 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
 
       <section className="card">
         <div className="card-head">
-          <h2>소재 목록</h2>
+          <h2>{card ? '작업 보드' : '소재 목록'}</h2>
+          {card && eps && eps.length > 0 && (
+            <div className="seg mini" role="group" aria-label="보기">
+              <button type="button" className={view === 'board' ? 'on' : ''} onClick={() => setView('board')}>
+                보드
+              </button>
+              <button type="button" className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>
+                목록
+              </button>
+            </div>
+          )}
           <span className="muted small">{eps ? `${filtered.length}/${eps.length}편` : '불러오는 중…'}</span>
         </div>
-        {mix.total > 0 && (
+        {card && view === 'board' && eps && eps.length > 0 && <CardBoard eps={filtered} />}
+        {!(card && view === 'board') && mix.total > 0 && (
           <div className="mix" title="처음엔 검증된 레퍼런스 7~8 : 내 이야기 2~3 정도가 빨리 자라요">
             <div className="mix-bar" aria-hidden>
               <span style={{ width: `${(mix.fromRef / mix.total) * 100}%` }} />
@@ -182,7 +198,7 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
             </span>
           </div>
         )}
-        {eps && eps.length > 0 && (
+        {eps && eps.length > 0 && !(card && view === 'board') && (
           <div className="filters">
             <input type="search" aria-label="제목·원문·태그 검색" placeholder="제목·원문·태그 검색" value={q} onChange={(e) => setQ(e.target.value)} />
             <select aria-label="상태" value={st} onChange={(e) => setSt(e.target.value as Status | '')}>
@@ -236,7 +252,7 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
           </div>
         )}
 
-        <ul className="ep-list">
+        {!(card && view === 'board') && <ul className="ep-list">
           {filtered.map((e) => (
             <li key={e.id} className="ep-card">
               <Link href={`/studio/work/${e.id}?stage=${e.stage}`} className="ep-item">
@@ -283,7 +299,7 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
               </div>
             </li>
           ))}
-        </ul>
+        </ul>}
       </section>
 
       <section className="card" id="refs">

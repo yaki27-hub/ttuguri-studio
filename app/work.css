@@ -585,3 +585,48 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12p
 .q-daily .check { margin-top: 0; }
 .q-daily .hint { flex-basis: 100%; margin: 0; }
 .cat-chip { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; color: #F6F3EB; font-size: 11px; font-weight: 700; vertical-align: 1px; white-space: nowrap; }
+
+/* ───────── 캐러셀 만들기 (미르식: 소스 → 아이디어 카드 → 초안) ───────── */
+.cm-steps { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; font-size: 12px; color: var(--muted); }
+.cm-steps li { padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+.cm-steps li.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+.cm-steps li.done { opacity: .55; }
+.cm-row { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; flex-wrap: wrap; }
+.cm-label { width: 56px; flex: none; font-size: 13px; font-weight: 700; color: var(--muted); }
+.cm-row .seg.mini { flex-wrap: wrap; }
+.cm-mine { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.cm-refs { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px; }
+.cm-refs li { padding: 3px 0; }
+.cm-refs .check { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.cm-hint { margin-top: 10px; width: 100%; }
+.carousel > .btn.block { margin-top: 12px; }
+.cm-ideas { list-style: none; margin: 12px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cm-ideas[aria-busy="true"] { opacity: .6; }
+.cm-idea { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--surface); }
+.cm-idea.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.cm-pick { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.cm-pick input { margin-top: 4px; }
+.cm-title { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.35; }
+.cm-tags { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0 0 24px; }
+.cm-tags .cat-chip { margin-right: 0; }
+.src-chip { text-decoration: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.src-chip:hover { color: var(--accent); border-color: var(--accent); }
+.cm-angle { margin: 6px 0 0 24px; font-size: 14px; color: var(--muted); }
+.cm-more { margin: 4px 0 0 24px; }
+.cm-more summary { font-size: 12px; color: var(--muted); cursor: pointer; }
+.cm-more p { margin: 4px 0; }
+.cm-hooks { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.cm-hooks .chip { text-align: left; }
+.cm-made { margin-top: 12px; }
+
+/* ───────── 작업 보드 (아이디어 → 초안 → 완성 → 발행) ───────── */
+.cboard { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.cboard-col { background: var(--surface-2, #f4f2ee); border-radius: 12px; padding: 8px; min-width: 0; }
+.cboard-col h3 { margin: 2px 4px 8px; font-size: 13px; font-weight: 800; }
+.cboard-col ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 520px; overflow: auto; }
+.cboard-card { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); text-decoration: none; color: inherit; }
+.cboard-card:hover { border-color: var(--accent); }
+.cboard-title { font-size: 13px; font-weight: 700; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cboard-meta { display: flex; flex-wrap: wrap; gap: 4px; }
+.cboard-meta .cat-chip { margin-right: 0; }
+@media (max-width: 720px) { .cboard { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

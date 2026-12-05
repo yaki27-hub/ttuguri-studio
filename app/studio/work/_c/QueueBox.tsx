@@ -18,7 +18,7 @@ const readAuto = () => {
   }
 }
 const OPT_KEY = 'card-queue-options'
-const readOpts = (): QueueOptions => {
+export const readOpts = (): QueueOptions => {
   try {
     return { ...DEFAULT_QUEUE_OPTIONS, ...JSON.parse(localStorage.getItem(OPT_KEY) || '{}') }
   } catch {
