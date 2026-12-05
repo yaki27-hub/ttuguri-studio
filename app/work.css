@@ -582,3 +582,6 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12p
 .mint-foot { left: calc(72 * var(--m)); top: calc(1262 * var(--m)); width: calc(936 * var(--m)); display: flex; justify-content: space-between; gap: 8px; font-size: calc(26 * var(--m)); font-weight: 500; line-height: calc(30 * var(--m)); color: #244B43; }
 .mint-foot .dim { color: #4F7A70; }
 .mint-foot span:last-child { font-size: calc(24 * var(--m)); }
+.q-daily { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line, #ddd); }
+.q-daily .check { margin-top: 0; }
+.q-daily .hint { flex-basis: 100%; margin: 0; }

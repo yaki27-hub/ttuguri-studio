@@ -5,46 +5,10 @@ import { useState } from 'react'
 import { createEpisode, getSettings, listEpisodes } from '@/lib/work/repo'
 import { cardSettings, cardSystem } from '@/lib/work/cards'
 import { ParseError, extractJSON } from '@/lib/work/prompts'
+import { type News, type TopicPick as Pick, parsePicks as parse, pickMemo, pickSources } from '@/lib/work/cardTopics'
 import { cardRecommendPrompt } from '../trends/actions'
 import { aiDraft } from '../work/actions'
 import { CopyButton, Notice } from '../work/_c/ui'
-
-interface News {
-  i: number
-  title: string
-  source: string
-  url: string
-  at?: string
-}
-interface Pick {
-  title: string
-  hook: string
-  angle: string
-  format: string
-  sources: number[]
-  check: string
-  why: string
-}
-
-function parse(raw: unknown): Pick[] {
-  const o = raw as { topics?: unknown }
-  if (!o || !Array.isArray(o.topics)) throw new ParseError(['topics 배열이 없어요.'])
-  const s = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
-  const out = o.topics
-    .filter((t): t is Record<string, unknown> => !!t && typeof t === 'object')
-    .map((t) => ({
-      title: s(t.title),
-      hook: s(t.hook),
-      angle: s(t.angle),
-      format: s(t.format),
-      sources: Array.isArray(t.sources) ? t.sources.map(Number).filter((n) => Number.isFinite(n)) : [],
-      check: s(t.check),
-      why: s(t.why),
-    }))
-    .filter((t) => t.title)
-  if (!out.length) throw new ParseError(['추천이 하나도 없어요.'])
-  return out.slice(0, 5)
-}
 
 /** 카드뉴스 채널의 소재 추천: 오늘 AI 소식에서 정보형 주제 3개 */
 export default function CardRecommend({ aiReady }: { aiReady: boolean }) {
@@ -83,18 +47,8 @@ export default function CardRecommend({ aiReady }: { aiReady: boolean }) {
   }
 
   async function make(t: Pick) {
-    const src = t.sources.map((n) => news.find((x) => x.i === n)).filter((x): x is News => !!x)
-    const memo = [
-      `[카드뉴스 소재] ${t.title}`,
-      t.angle,
-      t.format && `형식: ${t.format}`,
-      src.length ? `근거 소식:\n${src.map((n) => `- ${n.title} (${n.source}) ${n.url}`).join('\n')}` : '',
-      t.check && `만들기 전에 확인할 것: ${t.check}`,
-      '',
-      '기사에서 확인한 내용을 여기에 덧붙여 주세요. 장 구성은 이 메모 범위 안에서만 써요.',
-    ]
-      .filter((x): x is string => typeof x === 'string')
-      .join('\n')
+    const src = pickSources(t, news)
+    const memo = pickMemo(t, news)
     const ep = await createEpisode(memo, {
       contentType: 'cardnews',
       title: t.title.slice(0, 40),
@@ -145,7 +99,7 @@ export default function CardRecommend({ aiReady }: { aiReady: boolean }) {
 
       <div className="topic-list" aria-busy={busy}>
         {picks.map((t, k) => {
-          const src = t.sources.map((n) => news.find((x) => x.i === n)).filter((x): x is News => !!x)
+          const src = pickSources(t, news)
           return (
             <article key={k} className="topic">
               <div className="topic-tags">{t.format && <span className="tag">{t.format}</span>}</div>

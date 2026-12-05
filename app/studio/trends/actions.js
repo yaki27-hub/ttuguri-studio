@@ -125,10 +125,13 @@ const HOWTO_KR = ['AI 활용', '생성형 AI 활용', '업무 자동화', 'AI �
 /**
  * 카드뉴스 소재 추천용 프롬프트를 만든다 (오늘 AI 소식 + 최근에 만든 카드뉴스 + 토픽).
  * AI 호출은 브라우저가 aiDraft 로 하거나, 키가 없으면 프롬프트를 복사해 쓴다.
- * @param {{ system?: string, recent?: string[], topics?: { keywords?: string[] }[] }} [opts]
+ * @param {{ system?: string, recent?: string[], topics?: { keywords?: string[] }[], count?: number }} [opts]
  */
-export async function cardRecommendPrompt({ system = '', recent = [], topics = [] } = {}) {
+export async function cardRecommendPrompt({ system = '', recent = [], topics = [], count = 3 } = {}) {
   await requireAuth();
+  const n = Math.min(10, Math.max(1, Math.round(Number(count)) || 3));
+  // 소재를 많이 고를수록 소식도 넉넉히 넣는다
+  const more = n > 3 ? 1.5 : 1;
   const [kr, howto, global, official] = await Promise.all([
     fetchAiNews('kr', { kr: SERVICE_KR }),
     fetchAiNews('kr', { kr: HOWTO_KR }),
@@ -136,7 +139,7 @@ export async function cardRecommendPrompt({ system = '', recent = [], topics = [
     fetchAiNews('official'),
   ]);
   const pick = (r, n) => r.items.slice(0, n);
-  const news = [...pick(kr, 12), ...pick(howto, 6), ...pick(global, 8), ...pick(official, 4)].map((x, i) => ({ i: i + 1, title: x.title, source: x.source, url: x.url, at: x.at }));
+  const news = [...pick(kr, Math.round(12 * more)), ...pick(howto, Math.round(6 * more)), ...pick(global, Math.round(8 * more)), ...pick(official, Math.round(4 * more))].map((x, i) => ({ i: i + 1, title: x.title, source: x.source, url: x.url, at: x.at }));
   const kw = (Array.isArray(topics) ? topics : []).flatMap((t) => (Array.isArray(t?.keywords) ? t.keywords : [])).filter((k) => typeof k === 'string').slice(0, 40);
   const prompt = `${String(system).slice(0, 3000)}
 
@@ -147,11 +150,11 @@ export async function cardRecommendPrompt({ system = '', recent = [], topics = [
 ${news.map((n) => `${n.i}. ${n.title} (${n.source}${n.at ? `, ${n.at.slice(0, 10)}` : ''})`).join('\n')}
 
 [최근에 만든 카드뉴스 — 겹치지 않게]
-${(Array.isArray(recent) ? recent : []).slice(0, 15).map((t) => `- ${String(t).slice(0, 80)}`).join('\n') || '(없음)'}
+${(Array.isArray(recent) ? recent : []).slice(0, 30).map((t) => `- ${String(t).slice(0, 80)}`).join('\n') || '(없음)'}
 ${kw.length ? `\n[관심 키워드]\n${kw.join(', ')}\n` : ''}
-위 소식을 바탕으로 저장하고 싶어지는 정보 카드뉴스 소재 3개를 추천해라.
+위 소식을 바탕으로 저장하고 싶어지는 정보 카드뉴스 소재 ${n}개를 추천해라. 소재끼리 같은 소식을 다루지 않게 한다.
 - 직장인이 바로 써먹을 수 있는 것(새 기능 사용법, 무료 한도, 업무 활용)을 우선. 투자·정치 뉴스는 직장인 생활과 직접 이어질 때만.
-- 서로 다른 형식으로: 새 소식 정리 / 사용법·활용 / 비교·체크리스트 중에서.
+- 형식은 한쪽으로 몰리지 않게 섞어서: 새 소식 정리 / 사용법·활용 / 비교·체크리스트 중에서.
 - sources에는 근거가 된 소식 번호만. 소식에 없는 사실·수치를 지어내지 말 것.
 - 출처를 따져라: 공식 발표(OpenAI·Google 등)나 주요 매체가 다룬 소식을 우선한다. 낯선 사이트 하나만 다루고 제목이 자극적인 소식("충격", "Shocking" 등)은 고르지 않는다. 같은 소식을 여러 곳이 다루면 그 번호를 모두 sources에 넣는다.
 - check에는 카드뉴스로 만들기 전에 작가가 직접 확인해야 할 것(요금, 한국 출시 여부 등).

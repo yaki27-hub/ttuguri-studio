@@ -2,7 +2,8 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { patchEpisode } from '@/lib/work/repo'
+import { listEpisodes, patchEpisode } from '@/lib/work/repo'
+import { DAILY_COUNTS, DEFAULT_DAILY, addDailyTopics, dailyDue, readDailyConfig, readDailyLog, saveDailyConfig, todayKST, type DailyAutoConfig, type DailyAutoLog } from '@/lib/work/dailyAuto'
 import { DEFAULT_QUEUE_OPTIONS, QUEUE_LABEL, draftQueued, enqueue, parseQueueLines, type QueueOptions } from '@/lib/work/queue'
 import { fmtDateTime } from '@/lib/work/format'
 import type { Episode, QueueState } from '@/lib/work/types'
@@ -48,6 +49,14 @@ export default function QueueBox({ eps, aiReady, onChange }: { eps: Episode[] | 
   const optsRef = useRef(opts)
   optsRef.current = opts
   const autoDone = useRef(false)
+  const [daily, setDaily] = useState<DailyAutoConfig>(DEFAULT_DAILY)
+  const [dailyLog, setDailyLog] = useState<DailyAutoLog | null>(null)
+  const busy = useRef(false)
+  const setDailyCfg = (patch: Partial<DailyAutoConfig>) => {
+    const next = { ...daily, ...patch }
+    setDaily(next)
+    saveDailyConfig(next)
+  }
 
   const items = (eps ?? []).filter((e) => e.queue).sort((a, b) => ORDER[a.queue!] - ORDER[b.queue!] || (a.queuedAt ?? '').localeCompare(b.queuedAt ?? ''))
   // 만드는 중인데 지금 돌고 있지 않으면 (화면을 떠나 멈춘 것) 다시 할 수 있게 대기로 본다
@@ -68,7 +77,8 @@ export default function QueueBox({ eps, aiReady, onChange }: { eps: Episode[] | 
   }
 
   async function runAll(list = waiting) {
-    if (run || !list.length) return
+    if (busy.current || !list.length) return
+    busy.current = true
     stop.current = false
     for (let i = 0; i < list.length; i++) {
       if (stop.current) break
@@ -77,8 +87,28 @@ export default function QueueBox({ eps, aiReady, onChange }: { eps: Episode[] | 
       await draftQueued(ep.id, (step) => setRun({ id: ep.id, step, n: i + 1, total: list.length }), optsRef.current)
       onChange()
     }
+    busy.current = false
     setRun(null)
     onChange()
+  }
+
+  /** 오늘 소재 N개를 골라 대기에 넣고, 대기 중인 것을 전부 초안까지 만든다 */
+  async function runDaily(count = daily.count) {
+    if (busy.current) return
+    busy.current = true
+    setErr('')
+    setRun({ id: '', step: `오늘 AI 소식에서 소재 ${count}개 고르는 중`, n: 0, total: count })
+    try {
+      await addDailyTopics(count)
+    } catch (e) {
+      setErr(`오늘 소재를 못 골랐어요: ${(e as Error).message}`)
+    }
+    setDailyLog(readDailyLog())
+    onChange()
+    busy.current = false
+    setRun(null)
+    const fresh = (await listEpisodes()).filter((e) => e.queue === 'waiting' || e.queue === 'running').sort((a, b) => (a.queuedAt ?? '').localeCompare(b.queuedAt ?? ''))
+    await runAll(fresh)
   }
 
   async function set(ep: Episode, patch: Partial<Episode>) {
@@ -88,6 +118,8 @@ export default function QueueBox({ eps, aiReady, onChange }: { eps: Episode[] | 
 
   // 설정해 두면 이 화면을 열 때 대기 중인 것을 바로 만든다 (아침에 열기만 하면 되게)
   useEffect(() => {
+    setDaily(readDailyConfig())
+    setDailyLog(readDailyLog())
     setAuto(readAuto())
     const o = readOpts()
     setOpts(o)
@@ -96,9 +128,27 @@ export default function QueueBox({ eps, aiReady, onChange }: { eps: Episode[] | 
   useEffect(() => {
     if (!auto || autoDone.current || !aiReady || !eps) return
     autoDone.current = true
+    // 오늘 자동 소재를 넣을 차례면 그쪽이 대기 것까지 같이 만든다
+    if (dailyDue(readDailyConfig(), readDailyLog())) return
     if (waiting.length) runAll(waiting)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auto, aiReady, eps])
+
+  // 매일 자동: 화면이 열려 있는 동안 1분마다 확인 (정한 시각이 지나면 하루 한 번)
+  const dailyRef = useRef(runDaily)
+  dailyRef.current = runDaily
+  useEffect(() => {
+    if (!daily.on || !aiReady) return
+    const tick = () => {
+      if (!busy.current && dailyDue(readDailyConfig(), readDailyLog())) dailyRef.current(readDailyConfig().count)
+    }
+    tick()
+    const t = setInterval(tick, 60_000)
+    return () => clearInterval(t)
+  }, [daily.on, daily.hour, aiReady])
+
+  const today = todayKST()
+  const doneToday = dailyLog?.date === today && dailyLog.added != null
 
   return (
     <section className="card queue-box" aria-labelledby="queue-title">
@@ -127,7 +177,7 @@ export default function QueueBox({ eps, aiReady, onChange }: { eps: Episode[] | 
           {lines.length > 1 ? `${lines.length}개 대기에 넣기` : '대기에 넣기'}
         </button>
         <button type="button" className="btn primary" disabled={!aiReady || !!run || !waiting.length} onClick={() => runAll()}>
-          {run ? `만드는 중 ${run.n}/${run.total}…` : `대기 ${waiting.length}개 초안 만들기`}
+          {run ? (run.id ? `만드는 중 ${run.n}/${run.total}…` : `${run.step}…`) : `대기 ${waiting.length}개 초안 만들기`}
         </button>
         {run && (
           <button type="button" className="btn ghost small" onClick={() => (stop.current = true)}>
@@ -160,6 +210,40 @@ export default function QueueBox({ eps, aiReady, onChange }: { eps: Episode[] | 
         />{' '}
         이 화면을 열면 대기 중인 것 바로 만들기 (이 브라우저에서만)
       </label>
+      <div className="q-daily">
+        <label className="check small">
+          <input type="checkbox" checked={daily.on} onChange={(e) => setDailyCfg({ on: e.target.checked })} /> <b>매일 자동 카드뉴스</b>
+        </label>
+        <label className="small">
+          하루{' '}
+          <select value={daily.count} onChange={(e) => setDailyCfg({ count: Number(e.target.value) })} aria-label="하루에 만들 편 수">
+            {DAILY_COUNTS.map((n) => (
+              <option key={n} value={n}>
+                {n}개
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="small">
+          한국 시간{' '}
+          <select value={daily.hour} onChange={(e) => setDailyCfg({ hour: Number(e.target.value) })} aria-label="자동으로 시작할 시각">
+            {Array.from({ length: 18 }, (_, i) => i + 5).map((h) => (
+              <option key={h} value={h}>
+                {h}시
+              </option>
+            ))}
+          </select>{' '}
+          이후
+        </label>
+        <button type="button" className="btn small" disabled={!aiReady || !!run} onClick={() => runDaily()}>
+          지금 소재 {daily.count}개 뽑아 만들기
+        </button>
+        <p className="hint">
+          켜 두면 하루 한 번, 정한 시각이 지나 이 화면이 열려 있을 때 오늘 AI 소식에서 소재 {daily.count}개를 골라 대기에 넣고 바로 초안까지 만들어요. 작업물이 이 브라우저에
+          저장되므로 이 탭을 열어 두거나 아침에 한 번 열어 주세요.{' '}
+          {doneToday ? `오늘 ${dailyLog!.added}개 넣음 (${fmtDateTime(dailyLog!.at)}).` : dailyLog?.date === today && dailyLog.error ? `오늘 실패: ${dailyLog.error} (30분 뒤 다시 시도)` : ''}
+        </p>
+      </div>
       {!aiReady && <p className="hint">AI 키가 없어 초안을 만들 수 없어요. 설정에서 Gemini 키를 확인해 주세요.</p>}
       {err && <p className="flash bad">{err}</p>}
 
