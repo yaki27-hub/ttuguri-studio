@@ -6,6 +6,7 @@
 //  v6: 인스타툰 마감(그림 설정 6번) — 워터마크 왼쪽 위, 컷 번호·시리즈 배지 오른쪽 위, 굵은 고딕 갈색 제목, 손글씨 대사 말풍선
 //  v8: 카드뉴스 '어쩌다 발견 민트' (buildMint) — 모든 장 그림 + 아래 민트 여백에 알약·제목·본문·해시태그
 //  v9: 민트 표지에 카테고리 라벨 (연재 알약 옆, 카테고리별 색)
+//  v10: 민트 글자 크기 고정 (제목 80 · 본문 48 · 쪽수 36)
 //  v7: 피드 제목·워터마크 배치를 완성본(11.28)에서 잰 값으로 · 완성본을 보낼 때 고친 글꼴·자리를 읽어 다음 내보내기에 씀 · 제목 [단어] 강조색
 //  ② 다 만든 프레임을 PNG + 최종 글자로 묶어 사이트로 돌려보낸다 (lib/work/figmaImport.ts)
 // 프레임·글자 레이어에는 pluginData 로 편 id·장 id·글자 자리를 기억해 둔다.
@@ -14,7 +15,7 @@ figma.showUI(__html__, { width: 360, height: 420 });
 
 const KEY = 'ttuguri';
 /** 플러그인 버전 — lib/work/figmaExport.ts FIGMA_PLUGIN_VERSION · ui.html 제목 · manifest.json name 과 같이 올릴 것 */
-const PLUGIN_VERSION = 9;
+const PLUGIN_VERSION = 10;
 
 const ACCENT = { r: 0x79 / 255, g: 0x56 / 255, b: 0xce / 255 };
 const INK = { r: 0.12, g: 0.12, b: 0.14 };
@@ -1353,12 +1354,10 @@ async function buildEojjeoda(data) {
  * 그림 꽉 채움 → 아래 민트 덧칠 → 아래에서 위로 쌓기: 해시태그·쪽수(1262) · 출처 · 본문 · 제목 · 연재 알약
  */
 const MT = { bg: hex('#D9EEE6'), deep: hex('#244B43'), ivory: hex('#F6F3EB'), dim: hex('#4F7A70') };
-const ML = { X: 72, IW: 936, fadeTop: 760, fadeFull: 1000, alpha: 0.92, footY: 1262, stackBottom: 1226, stackTop: 700 };
+const ML = { X: 72, IW: 936, fadeTop: 760, fadeFull: 1000, alpha: 0.92, footY: 1262, stackBottom: 1226, stackTop: 640 };
 
-function mintTitleSize(head, cover) {
-  const longest = Math.max(0, ...head.split('\n').map((l) => l.length));
-  return cover ? (longest <= 13 ? 80 : longest <= 17 ? 68 : 58) : longest <= 13 ? 64 : longest <= 17 ? 56 : 50;
-}
+/** 글자 크기 — 모든 장 고정 (lib/work/cardRender.ts MINT_TYPE 과 같은 값) */
+const MS = { title: 80, titleLine: 104, body: 48, bodyLine: 52, page: 36, gapPill: 16, gapBody: 32 };
 
 function mintPill(parent, text, fonts, k, bg, name) {
   const f = figma.createFrame();
@@ -1447,7 +1446,7 @@ async function buildMint(data) {
 
     // 맨 아래 줄
     const footY = ML.footY * k;
-    const pg = ejText(frame, { name: '쪽수', text: `${nn(i + 1)}/${nn(n)}`, font: fonts.medium, size: 24 * k, color: MT.dim });
+    const pg = ejText(frame, { name: '쪽수', text: `${nn(i + 1)}/${nn(n)}`, font: fonts.medium, size: MS.page * k, color: MT.dim });
     pg.x = X + IW - pg.width;
     pg.y = footY + 2 * k;
     const footText = tag ? tag.text : src ? src.text : '';
@@ -1469,35 +1468,26 @@ async function buildMint(data) {
       bottom = st.y - 14 * k;
     }
 
-    // 제목 높이를 먼저 재고, 본문은 넘치면 줄인다
+    // 글자 크기는 고정. 글 묶음이 너무 높이 올라가면 넘침으로 센다
     let t = null;
     if (head) {
-      const size = mintTitleSize(head.text, cover);
-      t = ejText(frame, { name: '제목', text: head.text, font: fonts.heavy, size: size * k, line: Math.round(size * 1.24) * k, spacing: -1.5 * k, color: MT.deep, width: IW, field: head.field });
-      mintAccent(t, accent, size * k);
+      t = ejText(frame, { name: '제목', text: head.text, font: fonts.heavy, size: MS.title * k, line: MS.titleLine * k, spacing: -1.5 * k, color: MT.deep, width: IW, field: head.field });
+      mintAccent(t, accent, MS.title * k);
     }
     const titleH = t ? t.height : 0;
     let b = null;
-    if (body) {
-      const steps = cover ? [[34, 52], [31, 47], [28, 42]] : [[32, 50], [29, 45], [26, 40]];
-      for (const [bs, bl] of steps) {
-        if (b) b.remove();
-        b = ejText(frame, { name: '본문', text: body.text.replace(/\n\s*\n/g, '\n'), font: fonts.regular, size: bs * k, line: bl * k, spacing: -0.5 * k, color: MT.deep, width: IW, field: body.field });
-        const top = bottom - b.height - (t ? 22 * k + titleH : 0) - 18 * k - 44 * k;
-        if (top >= ML.stackTop * k) break;
-        if (bs === steps[steps.length - 1][0]) shrunk += 1;
-      }
-    }
+    if (body) b = ejText(frame, { name: '본문', text: body.text.replace(/\n\s*\n/g, '\n'), font: fonts.regular, size: MS.body * k, line: MS.bodyLine * k, spacing: -0.5 * k, color: MT.deep, width: IW, field: body.field });
+    if (bottom - (b ? b.height : 0) - (b && t ? MS.gapBody * k : 0) - titleH - MS.gapPill * k - 44 * k < ML.stackTop * k) shrunk += 1;
     let y = bottom;
     if (b) {
       b.x = X;
       b.y = y - b.height;
-      y = b.y - 22 * k;
+      y = b.y - MS.gapBody * k;
     }
     if (t) {
       t.x = X;
       t.y = y - t.height;
-      y = t.y - 18 * k;
+      y = t.y - MS.gapPill * k;
     }
     const pill = mintPill(frame, series, fonts, k);
     pill.x = X;
@@ -1511,7 +1501,7 @@ async function buildMint(data) {
   });
 
   const r = finish(frames, data, W, H, startX, fonts.heavy.family);
-  return shrunk ? `${r} · 글이 넘치는 장 ${shrunk}개는 본문을 줄여 주세요.` : r;
+  return shrunk ? `${r} · 글이 넘치는 장 ${shrunk}개는 제목·본문을 줄여 주세요.` : r;
 }
 
 /** 프레임 글자 → 사이트 글자: 붙인 머리말('출처 · ')을 떼고, 문단(\n)·줄바꿈(U+2028)을 사이트 표기(\n\n · \n)로 되돌린다 */

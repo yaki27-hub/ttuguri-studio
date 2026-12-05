@@ -5,7 +5,6 @@ import { FORMAT_LABEL } from '@/lib/work/format'
 import { dialogueLines } from '@/lib/work/prompts'
 import { cardName, cardSettings, cardStyleOf, overLimits } from '@/lib/work/cards'
 import { brandOf, designOf } from '@/lib/work/cardDesign'
-import { mintTitleSize } from '@/lib/work/cardRender'
 import type { Panel } from '@/lib/work/types'
 import { AssetImage } from './ui'
 import { useWS } from './Workspace'
@@ -184,7 +183,7 @@ function MintCard({ p, i, n, series, cat }: { p: Panel; i: number; n: number; se
             </span>
           )}
         </span>
-        <b className="mint-title" style={{ fontSize: `calc(${mintTitleSize(p.scene || '제목 미정', cover)} * var(--m))` }}>
+        <b className="mint-title">
           {a}
           {hl && <mark>{hl}</mark>}
           {z}

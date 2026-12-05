@@ -389,23 +389,16 @@ export const MINT_LAYOUT = {
   fadeAlpha: 0.92,
   footY: 1262,
   stackBottom: 1226,
-  /** 글 묶음이 이 위로 올라가면 본문 글자를 줄인다 */
-  stackTop: 700,
+  /** 글 묶음이 이 위로 올라가면 '넘침' 경고 (글자 크기는 고정) */
+  stackTop: 640,
   dim: '#4F7A70',
 }
 
-/** 제목 크기: 가장 긴 줄 글자 수로 (표지는 더 크게) */
-export const mintTitleSize = (head: string, cover: boolean) => {
-  const longest = Math.max(0, ...head.split('\n').map((l) => l.length))
-  return cover ? (longest <= 13 ? 80 : longest <= 17 ? 68 : 58) : longest <= 13 ? 64 : longest <= 17 ? 56 : 50
-}
-
-/** 본문 단계 [글자, 줄높이] — 넘치면 다음 단계로 */
-export const MINT_BODY: [number, number][] = [
-  [32, 50],
-  [29, 45],
-  [26, 40],
-]
+/**
+ * 글자 크기 — 모든 장 고정 (피그마 '1장 · 표지'에서 맞춘 값). 미리보기 .mint · 플러그인 MS 와 같은 값.
+ * 제목 80 ExtraBold 줄높이 104(1.3) · 본문 48 Regular 줄높이 52 · 쪽수 36 · 알약 26
+ */
+export const MINT_TYPE = { title: 80, titleLine: 104, body: 48, bodyLine: 52, page: 36, gapPill: 16, gapBody: 32 }
 
 async function renderMint(p: Panel, i: number, n: number, series: string, label?: CoverLabel): Promise<RenderedCard> {
   const L = MINT_LAYOUT
@@ -441,7 +434,7 @@ async function renderMint(p: Panel, i: number, n: number, series: string, label?
   // 맨 아래 줄: 해시태그(없으면 출처) · 쪽수
   const footText = cover ? '' : tag || (src ? `출처 · ${src}` : '')
   const pageW = (() => {
-    setFont(g, { weight: W8.medium, size: 24 })
+    setFont(g, { weight: W8.medium, size: MINT_TYPE.page })
     return measure(g, `${String(i + 1).padStart(2, '0')}/${String(n).padStart(2, '0')}`)
   })()
   g.fillStyle = L.dim
@@ -467,35 +460,28 @@ async function renderMint(p: Panel, i: number, n: number, series: string, label?
     bottom -= h + 14
   }
 
-  const size = mintTitleSize(head, cover)
+  const T = MINT_TYPE
   const title: Block | undefined = head
-    ? { text: head, font: { weight: W8.heavy, size, spacing: -1.5 }, lineH: Math.round(size * 1.24), color: MINT.deep, width: L.IW, accent: accentRange(head, p.direction, false), mark: MINT_MARK }
+    ? { text: head, font: { weight: W8.heavy, size: T.title, spacing: -1.5 }, lineH: T.titleLine, color: MINT.deep, width: L.IW, accent: accentRange(head, p.direction, false), mark: MINT_MARK }
     : undefined
   const titleH = title ? layout(g, title).height : 0
 
-  // 본문: 넘치면 줄인다
-  let bodyB: Block | undefined
-  let bodyH = 0
-  if (body) {
-    const steps = cover ? ([[34, 52], [31, 47], [28, 42]] as [number, number][]) : MINT_BODY
-    for (const [bs, bl] of steps) {
-      bodyB = { text: body.replace(/\n\s*\n/g, '\n'), font: { weight: W8.regular, size: bs, spacing: -0.5 }, lineH: bl, color: MINT.deep, width: L.IW }
-      bodyH = layout(g, bodyB).height
-      const top = bottom - bodyH - (title ? 22 + titleH : 0) - 18 - 44
-      if (top >= L.stackTop) break
-      if (bs === steps[steps.length - 1][0]) overflow = true
-    }
-  }
+  // 본문: 크기 고정. 글 묶음이 너무 높이 올라가면 넘침으로 알린다
+  const bodyB: Block | undefined = body
+    ? { text: body.replace(/\n\s*\n/g, '\n'), font: { weight: W8.regular, size: T.body, spacing: -0.5 }, lineH: T.bodyLine, color: MINT.deep, width: L.IW }
+    : undefined
+  const bodyH = bodyB ? layout(g, bodyB).height : 0
+  if (bottom - bodyH - (bodyB && title ? T.gapBody : 0) - titleH - T.gapPill - 44 < L.stackTop) overflow = true
   let y = bottom
   if (bodyB) {
     y -= bodyH
     draw(g, bodyB, L.X, y)
-    y -= 22
+    y -= T.gapBody
   }
   if (title) {
     y -= titleH
     draw(g, title, L.X, y)
-    y -= 18
+    y -= T.gapPill
   }
   const sp = pill(g, series, 1, { x: L.X, y: y - 44 }, { bg: MINT.deep, ink: MINT.ivory, minW: 0 })
   // 표지: 연재 알약 옆에 카테고리 라벨 (색만 카테고리별)
