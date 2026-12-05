@@ -1,5 +1,6 @@
 'use client'
 
+import { CARD_CATEGORIES, isCategory } from '@/lib/work/cardCategory'
 import { useState } from 'react'
 import { addPanel, applyPanelDraft, confirmPanels, patchEpisode, patchPanelMeta, removePanel, reorderPanels, savePanel, type PanelDraftItem } from '@/lib/work/repo'
 import {
@@ -64,6 +65,18 @@ export default function CardStage() {
           </Notice>
         )}
         <Field label="작업 제목" single value={ep.title} onChange={(v) => ws.editEp({ title: v, titleIsAuto: false })} />
+        <div className="field">
+          <label htmlFor="card-cat">카테고리 (표지 라벨)</label>
+          <select id="card-cat" value={ep.cardCategory ?? ''} onChange={(e) => ws.editEp({ cardCategory: isCategory(e.target.value) ? e.target.value : undefined })}>
+            <option value="">없음</option>
+            {CARD_CATEGORIES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+          <p className="hint">어쩌다 발견 민트 표지의 연재 알약 옆에 카테고리별 색 라벨로 붙어요.</p>
+        </div>
         <div className="field">
           <label htmlFor="card-style">글 구성</label>
           <select id="card-style" value={style} onChange={(e) => ws.editEp({ cardStyle: e.target.value as CardStyle })}>

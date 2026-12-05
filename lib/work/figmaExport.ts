@@ -7,6 +7,7 @@
 import { CARD_FIELD_LABEL, cardName, cardRole } from './cards'
 import { getAsset } from './repo'
 import { brandOf, coverOnlyImage, designOf } from './cardDesign'
+import { categoryOf } from './cardCategory'
 import type { CardBrand, CardDesign, CardNewsSettings } from './types'
 import type { Episode, ImageMemo, Panel } from './types'
 import type { FigmaStyle } from './artGuide'
@@ -16,7 +17,7 @@ export const FIGMA_EXPORT_VERSION = 2
  * 피그마 플러그인 버전. 플러그인을 고치면 1 올리고 public/figma-plugin 의 세 곳도 같이 고칠 것:
  * code.js PLUGIN_VERSION · ui.html 제목 · manifest.json name
  */
-export const FIGMA_PLUGIN_VERSION = 8
+export const FIGMA_PLUGIN_VERSION = 9
 /** 인스타툰(피드·릴스)은 워터마크·글꼴 규칙이 들어간 v7 부터 읽는다. 카드뉴스는 v4(민트는 v8)부터 */
 const TOON_PLUGIN = 7
 
@@ -79,6 +80,8 @@ export interface FigmaExport {
   /** 카드뉴스 디자인 템플릿 (플러그인이 배치를 고른다) */
   design?: CardDesign
   brand?: CardBrand
+  /** 표지 카테고리 라벨 (어쩌다 발견 민트, 플러그인 v9부터 그린다) */
+  category?: { label: string; color: string }
   frames: FigmaFrame[]
 }
 
@@ -185,6 +188,7 @@ export async function buildFigmaExport(
     ...(!card ? { style: opts.style, badge: ep.badge?.trim() || undefined } : {}),
     ...(reels ? { layout: 'reels' as const, cutHeight } : {}),
     ...(card ? { design: designOf(cardnews ?? {}), brand: brandOf(cardnews ?? {}) } : {}),
+    ...(card && categoryOf(ep.cardCategory) ? { category: { label: categoryOf(ep.cardCategory)!.label, color: categoryOf(ep.cardCategory)!.color } } : {}),
     frames,
   }
 }

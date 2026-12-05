@@ -407,7 +407,7 @@ export const MINT_BODY: [number, number][] = [
   [26, 40],
 ]
 
-async function renderMint(p: Panel, i: number, n: number, series: string): Promise<RenderedCard> {
+async function renderMint(p: Panel, i: number, n: number, series: string, label?: CoverLabel): Promise<RenderedCard> {
   const L = MINT_LAYOUT
   const W = RENDER_W
   const H = RENDER_H
@@ -497,7 +497,9 @@ async function renderMint(p: Panel, i: number, n: number, series: string): Promi
     draw(g, title, L.X, y)
     y -= 18
   }
-  pill(g, series, 1, { x: L.X, y: y - 44 }, { bg: MINT.deep, ink: MINT.ivory, minW: 0 })
+  const sp = pill(g, series, 1, { x: L.X, y: y - 44 }, { bg: MINT.deep, ink: MINT.ivory, minW: 0 })
+  // 표지: 연재 알약 옆에 카테고리 라벨 (색만 카테고리별)
+  if (cover && label) pill(g, label.text, 1, { x: L.X + sp.w + 12, y: y - 44 }, { bg: label.color, ink: MINT.ivory, minW: 0 })
 
   const blob = await new Promise<Blob>((res, rej) => c.toBlob((x) => (x ? res(x) : rej(new Error('PNG를 만들지 못했어요.'))), 'image/png'))
   return { panelId: p.id, blob, overflow }
@@ -507,12 +509,18 @@ async function renderMint(p: Panel, i: number, n: number, series: string): Promi
 export const canRender = (d: CardDesign) => d === 'mint' || d === 'eojjeoda'
 
 /** 디자인에 맞게 장들을 PNG로. all: 그 편의 전체 장 (쪽수·표지 판단용), panels: 그릴 장 */
-export async function renderCards(design: CardDesign, panels: Panel[], series: string, all: Panel[] = panels): Promise<RenderedCard[]> {
+/** 표지 카테고리 라벨 (어쩌다 발견 민트) */
+export interface CoverLabel {
+  text: string
+  color: string
+}
+
+export async function renderCards(design: CardDesign, panels: Panel[], series: string, all: Panel[] = panels, label?: CoverLabel): Promise<RenderedCard[]> {
   if (design !== 'mint') return renderEojjeoda(panels, series, all)
-  const text = panels.map((p) => [p.scene, p.narration, p.direction, p.dialogue, p.action].join(' ')).join(' ') + series + '출처 · 0123456789/'
+  const text = panels.map((p) => [p.scene, p.narration, p.direction, p.dialogue, p.action].join(' ')).join(' ') + series + (label?.text ?? '') + '출처 · 0123456789/'
   await loadFonts(text)
   const out: RenderedCard[] = []
-  for (const p of panels) out.push(await renderMint(p, all.findIndex((x) => x.id === p.id), all.length, series || '어쩌다 발견'))
+  for (const p of panels) out.push(await renderMint(p, all.findIndex((x) => x.id === p.id), all.length, series || '어쩌다 발견', label))
   return out
 }
 

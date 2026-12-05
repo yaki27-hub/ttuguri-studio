@@ -1,5 +1,6 @@
 'use client'
 
+import { categoryOf } from '@/lib/work/cardCategory'
 import { useState } from 'react'
 import { deleteAssetIfUnused, getEpisode, patchEpisode, patchPanelMeta, putAsset, setStatus, imageMemoOf } from '@/lib/work/repo'
 import { dialogueLines, sceneDescription } from '@/lib/work/prompts'
@@ -282,7 +283,8 @@ function RenderBox() {
     setBusy(true)
     setMsg('')
     try {
-      const out = await renderCards(designOf(cardSettings(ws.settings)), todo, brandOf(cardSettings(ws.settings)).series, b.panels)
+      const cat = categoryOf(ep.cardCategory)
+      const out = await renderCards(designOf(cardSettings(ws.settings)), todo, brandOf(cardSettings(ws.settings)).series, b.panels, cat && { text: cat.label, color: cat.color })
       const n = await ws.act(() => applyRendered(ep.id, b.panels, b.slides, out))
       const over = out.filter((r) => r.overflow).map((r) => cardName(b.panels.findIndex((p) => p.id === r.panelId), b.panels.length))
       setWarn(over.length > 0)

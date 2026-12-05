@@ -1,5 +1,6 @@
 'use client'
 
+import { categoryOf, type CardCategoryInfo } from '@/lib/work/cardCategory'
 import { FORMAT_LABEL } from '@/lib/work/format'
 import { dialogueLines } from '@/lib/work/prompts'
 import { cardName, cardSettings, cardStyleOf, overLimits } from '@/lib/work/cards'
@@ -46,7 +47,7 @@ export default function Preview() {
               <li key={p.id} className={i === 0 ? 'cover' : ''}>
                 {/* 글자 포함 최종 이미지(피그마 완성본)는 그대로 보여 주고, 앱 글자를 겹쳐 그리지 않는다 */}
                 {mint && !(p.assetId && p.assetIsFinal) ? (
-                  <MintCard p={p} i={i} n={b.panels.length} series={brandOf(cn).series} />
+                  <MintCard p={p} i={i} n={b.panels.length} series={brandOf(cn).series} cat={categoryOf(ep.cardCategory)} />
                 ) : eoj && !(p.assetId && p.assetIsFinal) ? (
                   <EojCard p={p} i={i} n={b.panels.length} series={brandOf(cn).series} />
                 ) : (
@@ -160,7 +161,7 @@ function EojCard({ p, i, n, series }: { p: Panel; i: number; n: number; series: 
 }
 
 /** '어쩌다 발견 민트' 미리보기 (1080×1350 좌표를 카드 폭에 맞춰 줄인다 · lib/work/cardRender renderMint 와 짝) */
-function MintCard({ p, i, n, series }: { p: Panel; i: number; n: number; series: string }) {
+function MintCard({ p, i, n, series, cat }: { p: Panel; i: number; n: number; series: string; cat?: CardCategoryInfo }) {
   const [a, hl, z] = accentParts(p.scene || '제목 미정', p.direction, false)
   const cover = i === 0
   const tag = p.dialogue.trim()
@@ -172,7 +173,14 @@ function MintCard({ p, i, n, series }: { p: Panel; i: number; n: number; series:
       {p.assetId ? <AssetImage id={p.assetId} alt={`${i + 1}장 그림`} className="mint-img" /> : <div className="mint-img mint-noimg">{cover ? '표지 그림' : `${i + 1}장 그림`}</div>}
       <div className="mint-fade" />
       <div className="mint-stack">
-        <span className="mint-pill">{series || '어쩌다 발견'}</span>
+        <span className="mint-pills">
+          <span className="mint-pill">{series || '어쩌다 발견'}</span>
+          {cover && cat && (
+            <span className="mint-pill" style={{ background: cat.color }}>
+              {cat.label}
+            </span>
+          )}
+        </span>
         <b className="mint-title" style={{ fontSize: `calc(${mintTitleSize(p.scene || '제목 미정', cover)} * var(--m))` }}>
           {a}
           {hl && <mark>{hl}</mark>}

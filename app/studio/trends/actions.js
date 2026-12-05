@@ -2,7 +2,8 @@
 
 import { requireAuth } from '@/lib/auth';
 import { fetchTrending } from '@/lib/trends';
-import { fetchAiNews } from '@/lib/ainews';
+import { fetchAiNews, fetchDiscoverNews } from '@/lib/ainews';
+import { CARD_CATEGORIES, categoryMix, isCategory } from '@/lib/work/cardCategory';
 import { discoverAccount, discoverPost } from '@/lib/instagram';
 import { readPostSlides } from '@/lib/ai';
 import { igAccount } from '@/lib/channel';
@@ -120,48 +121,66 @@ export async function loadAiNews(group, terms = {}) {
 }
 
 const SERVICE_KR = ['챗GPT', '제미나이', '클로드', '오픈AI', '앤트로픽', '퍼플렉시티', 'AI 기능', 'AI 출시', 'AI 에이전트'];
-const HOWTO_KR = ['AI 활용', '생성형 AI 활용', '업무 자동화', 'AI 툴', '프롬프트'];
+
+/** 카테고리별 소식 받기 (AI·기술은 기존 AI 소식에서) */
+async function categoryNews(id, n) {
+  const pick = (r, k) => (r.status === 'fulfilled' ? r.value.items.slice(0, k) : []);
+  if (id === 'ai') {
+    const [kr, global, official] = await Promise.allSettled([fetchAiNews('kr', { kr: SERVICE_KR }), fetchAiNews('global'), fetchAiNews('official')]);
+    return [...pick(global, Math.ceil(n * 0.5)), ...pick(official, Math.ceil(n * 0.2)), ...pick(kr, Math.ceil(n * 0.3))];
+  }
+  const [r] = await Promise.allSettled([fetchDiscoverNews(id)]);
+  return pick(r, n);
+}
 
 /**
- * 카드뉴스 소재 추천용 프롬프트를 만든다 (오늘 AI 소식 + 최근에 만든 카드뉴스 + 토픽).
+ * 어쩌다 발견 소재 추천용 프롬프트 (오늘의 해외 소식 5개 카테고리 + 최근에 만든 카드뉴스 + 토픽).
+ * mix 를 주면 카테고리별 개수를 그대로 따르고, 없으면 count 를 기본 비율·요일 집중으로 나눈다.
  * AI 호출은 브라우저가 aiDraft 로 하거나, 키가 없으면 프롬프트를 복사해 쓴다.
- * @param {{ system?: string, recent?: string[], topics?: { keywords?: string[] }[], count?: number }} [opts]
+ * @param {{ system?: string, recent?: string[], topics?: { keywords?: string[] }[], count?: number, mix?: Record<string, number> }} [opts]
  */
-export async function cardRecommendPrompt({ system = '', recent = [], topics = [], count = 3 } = {}) {
+export async function cardRecommendPrompt({ system = '', recent = [], topics = [], count = 3, mix } = {}) {
   await requireAuth();
   const n = Math.min(10, Math.max(1, Math.round(Number(count)) || 3));
-  // 소재를 많이 고를수록 소식도 넉넉히 넣는다
-  const more = n > 3 ? 1.5 : 1;
-  const [kr, howto, global, official] = await Promise.all([
-    fetchAiNews('kr', { kr: SERVICE_KR }),
-    fetchAiNews('kr', { kr: HOWTO_KR }),
-    fetchAiNews('global'),
-    fetchAiNews('official'),
-  ]);
-  const pick = (r, n) => r.items.slice(0, n);
-  const news = [...pick(kr, Math.round(12 * more)), ...pick(howto, Math.round(6 * more)), ...pick(global, Math.round(8 * more)), ...pick(official, Math.round(4 * more))].map((x, i) => ({ i: i + 1, title: x.title, source: x.source, url: x.url, at: x.at }));
+  const want = mix && typeof mix === 'object' ? Object.fromEntries(Object.entries(mix).filter(([k, v]) => isCategory(k) && Number(v) > 0).map(([k, v]) => [k, Math.min(10, Math.round(Number(v)))])) : categoryMix(n);
+  const total = Object.values(want).reduce((a, x) => a + x, 0) || n;
+  // 고를 소재가 많은 카테고리일수록 소식을 넉넉히, 하나도 안 고르는 카테고리는 조금만(다른 칸이 모자랄 때 대신 쓰게)
+  const lists = await Promise.all(CARD_CATEGORIES.map((c) => categoryNews(c.id, want[c.id] ? 8 + want[c.id] * 3 : 4)));
+  let i = 0;
+  const news = CARD_CATEGORIES.flatMap((c, k) => lists[k].map((x) => ({ i: ++i, category: c.id, title: x.title, source: x.source, url: x.url, at: x.at })));
   const kw = (Array.isArray(topics) ? topics : []).flatMap((t) => (Array.isArray(t?.keywords) ? t.keywords : [])).filter((k) => typeof k === 'string').slice(0, 40);
+  const quota = CARD_CATEGORIES.filter((c) => want[c.id]).map((c) => `${c.label}(${c.id}) ${want[c.id]}개`).join(', ');
   const prompt = `${String(system).slice(0, 3000)}
 
-[작업: 카드뉴스 소재 추천]
+[작업: 어쩌다 발견 소재 추천]
+채널: "조선에서 왔더니, 세상에 별일이 다 있소." 조선의 선비가 현대 세상을 탐험하며 신기한 사실을 발견하는 해외 지식 큐레이션 채널.
+보는 사람: 호기심 많은 20~40대. 팔로우해 두면 매일 하나씩 신기한 사실을 알게 되는 채널이 목표.
 오늘 날짜: ${new Date().toISOString().slice(0, 10)}
 
-[오늘 AI 소식 — 번호로 인용할 것]
-${news.map((n) => `${n.i}. ${n.title} (${n.source}${n.at ? `, ${n.at.slice(0, 10)}` : ''})`).join('\n')}
+[카테고리]
+${CARD_CATEGORIES.map((c) => `- ${c.id} · ${c.label}: ${c.desc}`).join('\n')}
+
+[오늘 해외 소식 — 번호로 인용할 것]
+${CARD_CATEGORIES.map((c) => {
+  const rows = news.filter((x) => x.category === c.id);
+  return `## ${c.label}\n${rows.map((x) => `${x.i}. ${x.title} (${x.source}${x.at ? `, ${x.at.slice(0, 10)}` : ''})`).join('\n') || '(오늘 없음)'}`;
+}).join('\n\n')}
 
 [최근에 만든 카드뉴스 — 겹치지 않게]
 ${(Array.isArray(recent) ? recent : []).slice(0, 30).map((t) => `- ${String(t).slice(0, 80)}`).join('\n') || '(없음)'}
 ${kw.length ? `\n[관심 키워드]\n${kw.join(', ')}\n` : ''}
-위 소식을 바탕으로 저장하고 싶어지는 정보 카드뉴스 소재 ${n}개를 추천해라. 소재끼리 같은 소식을 다루지 않게 한다.
-- 직장인이 바로 써먹을 수 있는 것(새 기능 사용법, 무료 한도, 업무 활용)을 우선. 투자·정치 뉴스는 직장인 생활과 직접 이어질 때만.
-- 형식은 한쪽으로 몰리지 않게 섞어서: 새 소식 정리 / 사용법·활용 / 비교·체크리스트 중에서.
+위 소식에서 카드뉴스 소재 ${total}개를 골라라. 카테고리별 개수: ${quota}. 어떤 카테고리에 쓸 만한 소식이 없으면 다른 카테고리에서 채우고 그 소재의 category를 실제 카테고리로 적는다. 소재끼리 같은 소식을 다루지 않는다.
+- "와, 진짜?" 하고 저장·공유하고 싶어지는 것을 고른다. 단순 업계 소식·실적·주가·정치 뉴스는 고르지 않는다.
+- 해외 게시물을 번역만 하는 계정과 달라야 한다: 같은 소식을 다룬 다른 기사·연구가 있으면 그 번호도 sources에 넣는다(숨겨진 이야기·팩트체크 장에 쓴다). 가능하면 2개 이상.
 - sources에는 근거가 된 소식 번호만. 소식에 없는 사실·수치를 지어내지 말 것.
-- 출처를 따져라: 공식 발표(OpenAI·Google 등)나 주요 매체가 다룬 소식을 우선한다. 낯선 사이트 하나만 다루고 제목이 자극적인 소식("충격", "Shocking" 등)은 고르지 않는다. 같은 소식을 여러 곳이 다루면 그 번호를 모두 sources에 넣는다.
-- check에는 카드뉴스로 만들기 전에 작가가 직접 확인해야 할 것(요금, 한국 출시 여부 등).
+- 출처를 따져라: 공식 발표·연구 기관·주요 매체를 우선한다. 낯선 사이트 하나만 다루고 제목이 자극적인 소식("충격", "Shocking" 등)은 고르지 않는다. 바이럴 사이트(Bored Panda 등) 소식은 원본 출처가 확인될 때만.
+- hooks: 표지 후킹 제목 후보 3개(각 22자 안팎, 질문·반전형, 예: "2028년, 고양이와 대화한다?"). 첫 번째가 가장 좋은 것.
+- viral: 저장·공유될 가능성 1~5와 이유 한 줄.
+- check: 만들기 전에 확인해야 할 것(원 연구가 있는지, 수치가 맞는지, 오래된 소식의 재탕은 아닌지 등).
 
 출력은 아래 형식의 JSON 하나만.
-{"topics":[{"title":"작업 제목","hook":"표지 후킹 제목(22자 안팎)","angle":"무엇을 어떤 흐름으로 알려 줄지 한두 문장","format":"새 소식 정리|사용법·활용|비교·체크리스트","sources":[1],"check":"확인할 것","why":"왜 지금 이 소재인지"}]}`;
-  return { prompt, news };
+{"topics":[{"category":"ai|animal|science|world|trivia","title":"작업 제목","hooks":["후킹 제목 1","후킹 제목 2","후킹 제목 3"],"angle":"무엇을 어떤 흐름으로 알려 줄지 한두 문장","sources":[1],"viral":{"score":4,"why":"이유 한 줄"},"check":"확인할 것","why":"왜 지금 이 소재인지"}]}`;
+  return { prompt, news, mix: want };
 }
 
 /**

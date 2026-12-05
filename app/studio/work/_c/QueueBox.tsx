@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { listEpisodes, patchEpisode } from '@/lib/work/repo'
+import { categoryMix, categoryOf, mixText, WEEKDAY_FOCUS, WEEKDAY_LABEL, weekdayKST } from '@/lib/work/cardCategory'
 import { DAILY_COUNTS, DEFAULT_DAILY, addDailyTopics, dailyDue, readDailyConfig, readDailyLog, saveDailyConfig, todayKST, type DailyAutoConfig, type DailyAutoLog } from '@/lib/work/dailyAuto'
 import { DEFAULT_QUEUE_OPTIONS, QUEUE_LABEL, draftQueued, enqueue, parseQueueLines, type QueueOptions } from '@/lib/work/queue'
 import { fmtDateTime } from '@/lib/work/format'
@@ -93,13 +94,13 @@ export default function QueueBox({ eps, aiReady, onChange }: { eps: Episode[] | 
   }
 
   /** 오늘 소재 N개를 골라 대기에 넣고, 대기 중인 것을 전부 초안까지 만든다 */
-  async function runDaily(count = daily.count) {
+  async function runDaily(count = daily.count, focus = daily.focus) {
     if (busy.current) return
     busy.current = true
     setErr('')
-    setRun({ id: '', step: `오늘 AI 소식에서 소재 ${count}개 고르는 중`, n: 0, total: count })
+    setRun({ id: '', step: `오늘 해외 소식에서 소재 ${count}개 고르는 중`, n: 0, total: count })
     try {
-      await addDailyTopics(count)
+      await addDailyTopics(count, focus)
     } catch (e) {
       setErr(`오늘 소재를 못 골랐어요: ${(e as Error).message}`)
     }
@@ -140,7 +141,8 @@ export default function QueueBox({ eps, aiReady, onChange }: { eps: Episode[] | 
   useEffect(() => {
     if (!daily.on || !aiReady) return
     const tick = () => {
-      if (!busy.current && dailyDue(readDailyConfig(), readDailyLog())) dailyRef.current(readDailyConfig().count)
+      const c = readDailyConfig()
+      if (!busy.current && dailyDue(c, readDailyLog())) dailyRef.current(c.count, c.focus)
     }
     tick()
     const t = setInterval(tick, 60_000)
@@ -149,6 +151,8 @@ export default function QueueBox({ eps, aiReady, onChange }: { eps: Episode[] | 
 
   const today = todayKST()
   const doneToday = dailyLog?.date === today && dailyLog.added != null
+  const wd = weekdayKST()
+  const focusToday = daily.focus ? WEEKDAY_FOCUS[wd] : undefined
 
   return (
     <section className="card queue-box" aria-labelledby="queue-title">
@@ -235,11 +239,16 @@ export default function QueueBox({ eps, aiReady, onChange }: { eps: Episode[] | 
           </select>{' '}
           이후
         </label>
+        <label className="check small" title="월 AI·기술 / 수 동물·과학 / 금 세상발견 비중을 키워요">
+          <input type="checkbox" checked={daily.focus} onChange={(e) => setDailyCfg({ focus: e.target.checked })} /> 요일 집중
+        </label>
         <button type="button" className="btn small" disabled={!aiReady || !!run} onClick={() => runDaily()}>
           지금 소재 {daily.count}개 뽑아 만들기
         </button>
         <p className="hint">
-          켜 두면 하루 한 번, 정한 시각이 지나 이 화면이 열려 있을 때 오늘 AI 소식에서 소재 {daily.count}개를 골라 대기에 넣고 바로 초안까지 만들어요. 작업물이 이 브라우저에
+          오늘({WEEKDAY_LABEL[wd]}){focusToday ? ` ${focusToday.map((c) => categoryOf(c)!.label).join('·')} 집중` : ''}: {mixText(categoryMix(daily.count, wd, daily.focus))}
+          <br />
+          켜 두면 하루 한 번, 정한 시각이 지나 이 화면이 열려 있을 때 오늘 해외 소식에서 소재 {daily.count}개를 카테고리별로 골라 대기에 넣고 바로 초안까지 만들어요. 작업물이 이 브라우저에
           저장되므로 이 탭을 열어 두거나 아침에 한 번 열어 주세요.{' '}
           {doneToday ? `오늘 ${dailyLog!.added}개 넣음 (${fmtDateTime(dailyLog!.at)}).` : dailyLog?.date === today && dailyLog.error ? `오늘 실패: ${dailyLog.error} (30분 뒤 다시 시도)` : ''}
         </p>
@@ -256,6 +265,11 @@ export default function QueueBox({ eps, aiReady, onChange }: { eps: Episode[] | 
               <li key={e.id} className={`q-${s}`}>
                 <span className={`q-tag q-${s}`}>{active ? run!.step : QUEUE_LABEL[s]}</span>
                 <div className="q-body">
+                  {categoryOf(e.cardCategory) && (
+                    <span className="cat-chip" style={{ background: categoryOf(e.cardCategory)!.color }}>
+                      {categoryOf(e.cardCategory)!.label}
+                    </span>
+                  )}
                   <Link className="clamp" href={`/studio/work/${e.id}`}>
                     {e.title}
                   </Link>

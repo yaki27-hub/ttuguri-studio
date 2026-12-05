@@ -28,6 +28,13 @@ export const SEODANG_BRAND: CardBrand = {
   name: 'AI 서당',
   handle: '@ai.seodang',
   series: '어쩌다 발견',
+  seriesTitle: '조선에서 왔더니, 세상에 별일이 다 있소',
+  tagline: '조선의 선비가 발견한 신기한 현대 세상',
+  about: '해외에서 발견한 신기한 이야기.\nAI · 과학 · 동물 · 세상의 비밀을 선비와 함께 알아가요.',
+}
+
+/** 예전 기본 문구 (AI 뉴스 채널 시절). 저장된 값이 이것 그대로면 새 기본으로 본다 */
+const OLD_BRAND: Partial<CardBrand> = {
   seriesTitle: '조선 선비의 AI 뉴스 읽기',
   tagline: '세상은 바뀌어도, 궁금한 건 못 참지!',
   about: '어려운 AI 소식도 쉽고 재미있게.\n선비와 함께 하나씩 알아봐요.',
@@ -40,8 +47,8 @@ export function seriesBlock(b: CardBrand) {
   return [
     `시리즈: ${head || '(이름 없음)'}${b.tagline?.trim() ? ` — "${b.tagline.trim()}"` : ''}`,
     b.about?.trim() && `시리즈 소개: ${b.about.trim().replace(/\n+/g, ' ')}`,
-    '- 이 시리즈의 결대로 쓴다: 어려운 소식을 쉽고 재미있게, 궁금증을 따라가며 하나씩 풀어 준다.',
-    '- 선비 콘셉트는 표지 문구나 마무리 한두 마디에만 살짝 쓴다. 본문은 지금 말투로, 사극체·고어 남발 금지. 사실을 콘셉트 때문에 비틀지 않는다.',
+    '- 이 시리즈의 결대로 쓴다: 조선의 선비가 현대 세상을 탐험하며 신기한 사실을 발견하는 해외 지식 큐레이션. 호기심 많은 20~40대가 "와, 진짜?" 하고 저장·공유하게, 궁금증을 따라가며 하나씩 풀어 준다.',
+    '- 선비 콘셉트("~소", "~이오?" 같은 말투)는 표지 후킹과 선비의 한마디·마지막 장에만 살짝 쓴다. 본문은 지금 말투로, 사극체·고어 남발 금지. 사실을 콘셉트 때문에 비틀지 않는다.',
   ]
     .filter(Boolean)
     .join('\n')
@@ -52,6 +59,14 @@ export const MINT = { bg: '#D9EEE6', sage: '#B8DDD0', mid: '#83B8A8', deep: '#24
 
 export const MINT_STYLE = {
   imageStyle:
+    '고급 3D 애니메이션 스틸컷 느낌의 장면. 부드러운 소프트 비닐·클레이 질감의 둥글고 귀여운 3D 캐릭터와 소품, 표면은 매트하고 천은 리넨 결이 보일 만큼 섬세하게. 배경은 이음매 없는 파스텔 민트 단색 벽(#CDEBE3 안팎)과 연한 회베이지 나무 바닥 한 줄, 그 외 배경 요소 없음. 소품은 그 장 소재(동물·과학·기술·세계의 물건)를 1~3개만, 필요하면 한지로 묶은 옛 책·두루마리 같은 조선 물건을 곁들인다. 현대 기술은 민트빛으로 은은하게 빛나는 단순한 형태. 정면에서 살짝 낮은 눈높이, 85mm 렌즈 느낌의 얕은 심도, 위에서 비추는 넓고 부드러운 스튜디오 조명과 바닥의 옅은 접지 그림자. 색은 민트·아이보리·세이지 그린·먹색 검정·따뜻한 나무색 안에서. 귀엽고 유머러스하지만 깔끔하고 고급스러운 분위기.',
+  imageRules:
+    '글자·숫자·로고·워터마크 넣지 않기 (화면·종이·책 표지도 비워 두기)\n배경은 민트 단색 벽 + 나무 바닥만, 창문·가구·풍경 금지\n주인공과 소품은 화면 위쪽~가운데에, 아래 35%는 빈 민트 벽·바닥으로 남기기 (글자 자리)\n사실적인 사람 얼굴 금지, 모든 생명체는 같은 3D 장난감 질감으로\n과한 네온·반짝이·렌즈 플레어 금지, 빛나는 효과는 작은 민트빛 하나만\n실제 회사 로고·제품 그대로 재현 금지 (개념적인 형태로)',
+}
+
+/** 예전(2026.12 초) 민트 광고 사진 그림체. 저장된 값이 이것 그대로면 새 3D 그림체로 옮긴다 */
+export const MINT_STYLE_V3 = {
+  imageStyle:
     '프리미엄 광고 사진. 부드러운 파스텔 민트 단색 배경(#D9EEE6), 세이지 그린(#B8DDD0)·#83B8A8·딥그린(#244B43)·아이보리(#F6F3EB) 톤. 사실적인 3D 오브젝트와 실사 피사체. Canon EOS R5 Mark II + RF 50mm F1.8 STM으로 찍은 듯한 얕은 심도. 부드러운 스튜디오 조명과 자연스러운 그림자. 유머러스하지만 유치하지 않은, 깔끔하고 고급스러운 분위기.',
   imageRules:
     '텍스트·숫자·로고·워터마크 넣지 않기 (화면·달력·종이도 비워 두기)\n불필요한 장식, 과도한 네온 효과 금지\n배경은 민트 단색 하나로, 복잡한 배경 금지\n실존 인물 얼굴·실제 회사 제품 그대로 재현 금지 (개념적인 장치로)',
@@ -61,7 +76,7 @@ export const MINT_STYLE = {
 export const seonbiPage = (i: number, n: number) => i === 0 || i === n - 1 || (n >= 4 && i === n - 2)
 
 export const SEONBI =
-  '조선 시대 선비: 검은 갓, 아이보리색 한복(도포), 단정한 수염 없는 젊은 얼굴, 진지하지만 호기심 많은 표정. 미래 기술을 취재하는 기자처럼 행동한다.'
+  '조선 시대 선비(2.5등신 3D 캐릭터): 반투명 망사 모자에 챙이 넓은 검은 갓과 검은 끈, 상투, 아이보리색 한복 저고리에 세이지 그린 배자와 검은 고름, 수염 없는 동그란 얼굴·발그레한 볼·커다란 타원형 눈. 현대 세상에 떨어져 신기한 기술·동물·과학·세계 곳곳의 일을 탐험하고 놀라워한다.'
 
 export const SEODANG_STYLE = {
   imageStyle:
@@ -82,7 +97,12 @@ export const coverOnlyImage = (c: Pick<CardNewsSettings, 'design'>) => designOf(
 export const isDark = (c: Pick<CardNewsSettings, 'design'>) => !['plain', 'mint'].includes(designOf(c))
 /** 계정·시리즈 정보를 쓰는 디자인 */
 export const usesBrand = (c: Pick<CardNewsSettings, 'design'>) => designOf(c) !== 'plain'
-export const brandOf = (c: Pick<CardNewsSettings, 'brand'>): CardBrand => ({ ...SEODANG_BRAND, ...c.brand })
+export const brandOf = (c: Pick<CardNewsSettings, 'brand'>): CardBrand => {
+  const b: CardBrand = { ...SEODANG_BRAND, ...c.brand }
+  // 예전 기본 문구 그대로 저장돼 있으면 새 콘셉트 문구로 (직접 고친 글은 그대로)
+  for (const k of ['seriesTitle', 'tagline', 'about'] as const) if (c.brand?.[k] === OLD_BRAND[k]) b[k] = SEODANG_BRAND[k]
+  return b
+}
 
 /** 이 장 그림에 같이 보낼 참고 이미지: 민트 디자인의 선비 장이면 선비 레퍼런스를 앞에 (최대 4장) */
 export function cardRefIds(c: Pick<CardNewsSettings, 'design' | 'styleRefIds' | 'charRefIds'>, i: number, n: number) {

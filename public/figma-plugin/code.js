@@ -5,6 +5,7 @@
 //  v5: 인스타툰 릴스 9:16 레이아웃 (buildReels) · 가이드 레이어는 완성본 PNG에서 뺀다
 //  v6: 인스타툰 마감(그림 설정 6번) — 워터마크 왼쪽 위, 컷 번호·시리즈 배지 오른쪽 위, 굵은 고딕 갈색 제목, 손글씨 대사 말풍선
 //  v8: 카드뉴스 '어쩌다 발견 민트' (buildMint) — 모든 장 그림 + 아래 민트 여백에 알약·제목·본문·해시태그
+//  v9: 민트 표지에 카테고리 라벨 (연재 알약 옆, 카테고리별 색)
 //  v7: 피드 제목·워터마크 배치를 완성본(11.28)에서 잰 값으로 · 완성본을 보낼 때 고친 글꼴·자리를 읽어 다음 내보내기에 씀 · 제목 [단어] 강조색
 //  ② 다 만든 프레임을 PNG + 최종 글자로 묶어 사이트로 돌려보낸다 (lib/work/figmaImport.ts)
 // 프레임·글자 레이어에는 pluginData 로 편 id·장 id·글자 자리를 기억해 둔다.
@@ -13,7 +14,7 @@ figma.showUI(__html__, { width: 360, height: 420 });
 
 const KEY = 'ttuguri';
 /** 플러그인 버전 — lib/work/figmaExport.ts FIGMA_PLUGIN_VERSION · ui.html 제목 · manifest.json name 과 같이 올릴 것 */
-const PLUGIN_VERSION = 8;
+const PLUGIN_VERSION = 9;
 
 const ACCENT = { r: 0x79 / 255, g: 0x56 / 255, b: 0xce / 255 };
 const INK = { r: 0.12, g: 0.12, b: 0.14 };
@@ -1359,9 +1360,9 @@ function mintTitleSize(head, cover) {
   return cover ? (longest <= 13 ? 80 : longest <= 17 ? 68 : 58) : longest <= 13 ? 64 : longest <= 17 ? 56 : 50;
 }
 
-function mintPill(parent, text, fonts, k) {
+function mintPill(parent, text, fonts, k, bg, name) {
   const f = figma.createFrame();
-  f.name = '연재 알약';
+  f.name = name || '연재 알약';
   f.layoutMode = 'HORIZONTAL';
   f.primaryAxisSizingMode = 'AUTO';
   f.counterAxisSizingMode = 'FIXED';
@@ -1369,9 +1370,9 @@ function mintPill(parent, text, fonts, k) {
   f.counterAxisAlignItems = 'CENTER';
   f.paddingLeft = f.paddingRight = Math.round(20 * k);
   f.cornerRadius = 22 * k;
-  f.fills = [solid(MT.deep)];
+  f.fills = [solid(bg || MT.deep)];
   parent.appendChild(f);
-  ejText(f, { name: '연재', text: text || '어쩌다 발견', font: fonts.heavy, size: 26 * k, color: MT.ivory, spacing: -0.5 * k });
+  ejText(f, { name: name ? '라벨' : '연재', text: text || '어쩌다 발견', font: fonts.heavy, size: 26 * k, color: MT.ivory, spacing: -0.5 * k });
   f.resize(f.width, 44 * k);
   return f;
 }
@@ -1501,6 +1502,11 @@ async function buildMint(data) {
     const pill = mintPill(frame, series, fonts, k);
     pill.x = X;
     pill.y = y - pill.height;
+    if (cover && data.category && data.category.label) {
+      const lab = mintPill(frame, data.category.label, fonts, k, hex(data.category.color || '#244B43'), '카테고리 라벨');
+      lab.x = pill.x + pill.width + 12 * k;
+      lab.y = pill.y;
+    }
     frames.push(frame);
   });
 

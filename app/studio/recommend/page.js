@@ -26,7 +26,7 @@ export default async function RecommendPage({ searchParams }) {
       {card ? (
         <>
           <p className="muted small intro">
-            오늘 AI 소식(한국·해외·공식 발표)과 최근에 만든 카드뉴스를 보고, 저장하고 싶어지는 정보 카드뉴스 소재를 추천해요.
+            오늘 해외 소식(AI·기술 · 동물·자연 · 과학·우주 · 세상발견 · 잡학사전)과 최근에 만든 카드뉴스를 보고, 저장·공유하고 싶어지는 어쩌다 발견 소재를 추천해요.
             고른 소재는 근거 기사 링크와 함께 카드뉴스 편으로 만들어져요.
           </p>
           <CardRecommend aiReady={envStatus().ai.ready} />

@@ -1,4 +1,4 @@
-import { MINT_STYLE, SEODANG_BRAND, SEODANG_STYLE } from './cardDesign'
+import { MINT_STYLE, MINT_STYLE_V3, SEODANG_BRAND, SEODANG_STYLE, designOf } from './cardDesign'
 import { ConflictError, broadcast, db, nowISO, uid, EPISODE_STORES } from './db'
 import type {
   Activity,
@@ -666,12 +666,17 @@ export function defaultSettings(): CharacterSettings {
   }
 }
 
+/** 카드뉴스 계정 소개 기본값 (어쩌다 발견: 해외 지식 큐레이션) */
+export const CARD_INTRO =
+  '어쩌다 발견: 조선의 선비가 현대 세상을 탐험하며 신기한 기술·동물·과학·세상 이야기를 발견하는 해외 지식 큐레이션 계정. 보는 사람은 호기심 많은 20~40대, 팔로우해 두면 매일 하나씩 신기한 사실을 알게 되는 채널. 말투는 친근하고 재미있지만 과장하지 않고, 한 장에 메시지 하나. 해외 게시물 번역에서 그치지 않고 추가 조사와 팩트체크를 붙인다.'
+const OLD_CARD_INTRO = 'AI 활용법과 새 소식을 직장인이 바로 써먹을 수 있게 정리하는 정보 카드뉴스 계정. 말투는 친근하지만 과장하지 않고, 한 장에 메시지 하나.'
+
 export function defaultCardNews(): CardNewsSettings {
   return {
-    intro: 'AI 활용법과 새 소식을 직장인이 바로 써먹을 수 있게 정리하는 정보 카드뉴스 계정. 말투는 친근하지만 과장하지 않고, 한 장에 메시지 하나.',
+    intro: CARD_INTRO,
     ...MINT_STYLE,
     design: 'mint',
-    designV: 3,
+    designV: 4,
     brand: { ...SEODANG_BRAND },
     styleRefIds: [],
     topics: CARD_TOPICS.map((t) => ({ ...t, keywords: [...t.keywords] })),
@@ -709,7 +714,18 @@ export async function getSettings(): Promise<CharacterSettings> {
           ...(oldStyle(sc.imageRules, SEODANG_STYLE.imageRules) ? { imageRules: MINT_STYLE.imageRules } : {}),
         }
       : {}
-  return { ...d, ...saved, imageDefaults: { ...d.imageDefaults, ...saved.imageDefaults }, cardnews: { ...d.cardnews!, ...sc, ...moved } }
+  // v4 (어쩌다 발견 해외 지식 큐레이션 + 3D 선비 그림체): 예전 기본값 그대로인 소개·그림체·규칙만 새 기본으로
+  const sc2 = { ...sc, ...moved }
+  const moved4 =
+    sc && (sc2.designV ?? 0) < 4
+      ? {
+          designV: 4,
+          ...(oldStyle(sc2.intro, OLD_CARD_INTRO) ? { intro: CARD_INTRO } : {}),
+          ...(designOf(sc2) === 'mint' && oldStyle(sc2.imageStyle, MINT_STYLE_V3.imageStyle) ? { imageStyle: MINT_STYLE.imageStyle } : {}),
+          ...(designOf(sc2) === 'mint' && oldStyle(sc2.imageRules, MINT_STYLE_V3.imageRules) ? { imageRules: MINT_STYLE.imageRules } : {}),
+        }
+      : {}
+  return { ...d, ...saved, imageDefaults: { ...d.imageDefaults, ...saved.imageDefaults }, cardnews: { ...d.cardnews!, ...sc, ...moved, ...moved4 } }
 }
 
 export async function saveSettings(s: CharacterSettings) {

@@ -5,12 +5,13 @@ import { useState } from 'react'
 import { createEpisode, getSettings, listEpisodes } from '@/lib/work/repo'
 import { cardSettings, cardSystem } from '@/lib/work/cards'
 import { ParseError, extractJSON } from '@/lib/work/prompts'
-import { type News, type TopicPick as Pick, parsePicks as parse, pickMemo, pickSources } from '@/lib/work/cardTopics'
+import { type News, type TopicPick as Pick, parsePicks as parse, pickCategory, pickMemo, pickSources } from '@/lib/work/cardTopics'
+import { categoryOf } from '@/lib/work/cardCategory'
 import { cardRecommendPrompt } from '../trends/actions'
 import { aiDraft } from '../work/actions'
 import { CopyButton, Notice } from '../work/_c/ui'
 
-/** 카드뉴스 채널의 소재 추천: 오늘 AI 소식에서 정보형 주제 3개 */
+/** 카드뉴스 채널의 소재 추천: 오늘 해외 소식(어쩌다 발견 5개 카테고리)에서 3개 */
 export default function CardRecommend({ aiReady }: { aiReady: boolean }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -54,6 +55,7 @@ export default function CardRecommend({ aiReady }: { aiReady: boolean }) {
       title: t.title.slice(0, 40),
       titleIsAuto: false,
       hookText: t.hook || undefined,
+      cardCategory: pickCategory(t, news),
       links: src.map((n) => ({ id: crypto.randomUUID(), url: n.url, note: `${n.source} · ${n.title}` })),
     })
     router.push(`/studio/work/${ep.id}`)
@@ -62,7 +64,7 @@ export default function CardRecommend({ aiReady }: { aiReady: boolean }) {
   return (
     <>
       <button type="button" className="btn primary block" disabled={busy} onClick={run}>
-        {busy ? '오늘 AI 소식 읽는 중… (10~30초)' : picks.length ? '다시 추천 받기' : '카드뉴스 소재 3개 추천 받기'}
+        {busy ? '오늘 해외 소식 읽는 중… (10~30초)' : picks.length ? '다시 추천 받기' : '카드뉴스 소재 3개 추천 받기'}
       </button>
       {!aiReady && (
         <Notice>
@@ -73,7 +75,7 @@ export default function CardRecommend({ aiReady }: { aiReady: boolean }) {
       {prompt && (
         <div className="row-inline wraps">
           <CopyButton text={prompt} label="추천 프롬프트 복사" className="small" />
-          <span className="hint">오늘 AI 소식 {news.length}개를 넣었어요</span>
+          <span className="hint">오늘 해외 소식 {news.length}개를 넣었어요</span>
         </div>
       )}
       {prompt && !aiReady && (
@@ -102,13 +104,28 @@ export default function CardRecommend({ aiReady }: { aiReady: boolean }) {
           const src = pickSources(t, news)
           return (
             <article key={k} className="topic">
-              <div className="topic-tags">{t.format && <span className="tag">{t.format}</span>}</div>
+              <div className="topic-tags">
+                {categoryOf(pickCategory(t, news)) && (
+                  <span className="cat-chip" style={{ background: categoryOf(pickCategory(t, news))!.color }}>
+                    {categoryOf(pickCategory(t, news))!.label}
+                  </span>
+                )}
+                {t.format && <span className="tag">{t.format}</span>}
+                {t.viral && (
+                  <span className="tag" title={t.viral.why}>
+                    바이럴 {'★'.repeat(t.viral.score)}
+                    {'☆'.repeat(5 - t.viral.score)}
+                  </span>
+                )}
+              </div>
               <h3>{t.title}</h3>
-              {t.hook && (
+              {t.hooks.length > 0 && (
                 <p>
-                  <b>표지</b> {t.hook}
+                  <b>표지</b> {t.hooks[0]}
+                  {t.hooks.length > 1 && <span className="muted small"> · 다른 후보: {t.hooks.slice(1).join(' / ')}</span>}
                 </p>
               )}
+              {t.viral?.why && <p className="small muted">바이럴: {t.viral.why}</p>}
               {t.angle && <p>{t.angle}</p>}
               {src.length > 0 && (
                 <ul className="small src-list">
