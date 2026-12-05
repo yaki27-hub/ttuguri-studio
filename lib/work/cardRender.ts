@@ -545,7 +545,7 @@ export async function applyRendered(episodeId: string, panels: Panel[], slides: 
   }
   for (const p of panels) if (p.assetIsFinal && p.assetId && !assetOf.has(p.id)) assetOf.set(p.id, p.assetId)
   // 슬라이드를 지금 장 순서·장 수에 맞춘다: 장마다 한 장 (대체텍스트는 그 장의 기존 슬라이드에서 이어받음).
-  // 지운 장의 슬라이드는 빼고, 장과 연결 안 된 슬라이드(직접 넣은 이미지)는 뒤에 그대로 둔다
+  // 지운 장의 슬라이드(장 연결이 비어 버린 것 포함)는 뺀다. 카드뉴스는 장마다 한 장이 전부다
   const live = new Set(panels.map((p) => p.id))
   const byPanel = new Map<string, Slide>()
   for (const s of slides) if (s.panelIds.length === 1 && live.has(s.panelIds[0]) && !byPanel.has(s.panelIds[0])) byPanel.set(s.panelIds[0], s)
@@ -555,7 +555,6 @@ export async function applyRendered(episodeId: string, panels: Panel[], slides: 
     if (!s) return newSlide(episodeId, i + 1, 'content', [p.id], id)
     return id ? { ...s, order: i + 1, assetId: id, isFinalImage: true } : { ...s, order: i + 1 }
   })
-  for (const s of slides) if (!s.panelIds.length) next.push(s)
   const kept = new Set(next.map((s) => s.assetId).filter(Boolean))
   const old = slides.map((s) => s.assetId).filter((x): x is string => !!x && !kept.has(x))
   await saveSlides(episodeId, next)

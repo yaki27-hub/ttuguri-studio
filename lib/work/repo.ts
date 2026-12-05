@@ -345,13 +345,20 @@ export async function addPanel(episodeId: string, order: number) {
 export async function removePanel(panel: Panel) {
   const d = await db()
   await d.delete('panels', panel.id)
-  // 연결된 슬라이드에서는 컷 ID만 빼고 이미지는 유지
+  // 연결된 슬라이드에서는 컷 ID를 빼고, 그 컷 하나뿐이던 슬라이드는 지운다 (슬라이드 이미지는 '연결 안 된 이미지'로 보관)
   const slides = await d.getAllFromIndex('slides', 'episodeId', panel.episodeId)
+  const loose = panel.assetId ? [panel.assetId] : []
   for (const s of slides) {
-    if (s.panelIds.includes(panel.id)) await d.put('slides', { ...s, panelIds: s.panelIds.filter((x) => x !== panel.id) })
+    if (!s.panelIds.includes(panel.id)) continue
+    const ids = s.panelIds.filter((x) => x !== panel.id)
+    if (ids.length) await d.put('slides', { ...s, panelIds: ids })
+    else {
+      await d.delete('slides', s.id)
+      if (s.assetId && !loose.includes(s.assetId)) loose.push(s.assetId)
+    }
   }
   await logActivity(panel.episodeId, '컷 삭제', snapshotOf(panel))
-  if (panel.assetId) await keepLoose(panel.episodeId, [panel.assetId])
+  if (loose.length) await keepLoose(panel.episodeId, loose)
   return bumpPanels(panel.episodeId)
 }
 
@@ -390,6 +397,7 @@ export async function applyPanelDraft(
   const existing = (await d.getAllFromIndex('panels', 'episodeId', episodeId)).sort((a, b) => a.order - b.order)
   const skipped: string[] = []
   const removedPanels: Panel[] = []
+  const slideLoose: string[] = []
   const tx = d.transaction(['panels', 'panelVersions', 'slides'], 'readwrite')
   const pstore = tx.objectStore('panels')
   const vstore = tx.objectStore('panelVersions')
@@ -443,15 +451,20 @@ export async function applyPanelDraft(
         await pstore.delete(cur.id)
       }
     }
-    // 삭제된 컷은 슬라이드 연결에서만 빠짐. 파일은 남겨둔다.
+    // 삭제된 컷은 슬라이드 연결에서 빠지고, 그 컷만 있던 슬라이드는 지운다. 파일은 '연결 안 된 이미지'로 남겨둔다.
     const slides = await tx.objectStore('slides').index('episodeId').getAll(episodeId)
     for (const s of slides) {
       const ids = s.panelIds.filter((x) => keep.has(x))
-      if (ids.length !== s.panelIds.length) await tx.objectStore('slides').put({ ...s, panelIds: ids })
+      if (ids.length === s.panelIds.length) continue
+      if (ids.length) await tx.objectStore('slides').put({ ...s, panelIds: ids })
+      else {
+        await tx.objectStore('slides').delete(s.id)
+        if (s.assetId) slideLoose.push(s.assetId)
+      }
     }
   }
   await tx.done
-  const loose = removedPanels.map((p) => p.assetId).filter((x): x is string => !!x)
+  const loose = [...new Set([...removedPanels.map((p) => p.assetId), ...slideLoose].filter((x): x is string => !!x))]
   if (loose.length) await keepLoose(episodeId, loose)
   const ep = await getEpisode(episodeId)
   const patch: Partial<Episode> = { panelsRevision: (ep?.panelsRevision ?? 0) + 1 }

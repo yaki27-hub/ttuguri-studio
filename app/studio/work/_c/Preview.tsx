@@ -20,6 +20,9 @@ export default function Preview() {
     return (
       <div className="preview">
         <h2 className="small muted">게시 미리보기 · {b.slides.length}장</h2>
+        {ep.contentType === 'cardnews' && b.slides.length !== b.panels.length && (
+          <p className="small warn-text">게시 슬라이드({b.slides.length}장)가 지금 장 수({b.panels.length}장)와 달라요. 이미지 단계에서 ‘완성본 PNG 만들기’를 다시 누르면 맞춰져요.</p>
+        )}
         <ol className="pv-slides">
           {b.slides.map((s, i) => (
             <li key={s.id}>
