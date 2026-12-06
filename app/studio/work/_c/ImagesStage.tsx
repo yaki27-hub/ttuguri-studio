@@ -142,11 +142,13 @@ function BatchGen() {
     const memo = imageMemoOf(ep, ws.settings)
     const refIds = ws.settings.referenceAssetIds.slice(0, MAX_REFS)
     let done = 0
+    let skipped = 0
+    const skipNote = () => (skipped ? ` 컷 ${skipped}개는 연결하지 못해 ‘연결 안 된 이미지’에 보관했어요.` : '')
     try {
       const refs = await referencePayload(refIds, ws.settings.sheetAssetId)
       for (const { p, i } of list) {
         if (stopRef.current) {
-          setState({ done, total: list.length, msg: `${done}개 만들고 멈췄어요.`, kind: 'ok' })
+          setState({ done, total: list.length, msg: `${done}개 만들고 멈췄어요.${skipNote()}`, kind: 'ok' })
           return
         }
         const shot = plan[i]?.shot ?? 'medium'
@@ -155,13 +157,21 @@ function BatchGen() {
         if ('error' in r && r.error) throw new Error(`컷 ${i + 1}: ${r.error}`)
         const file = aiImageFile(r as { mimeType: string; data: string }, `gemini-${i + 1}`)
         const a = await putAsset(file, 'panel')
-        await ws.act(() => patchPanelMeta(p.id, { assetId: a.id, assetIsFinal: false }))
+        const linked = await ws.act(() => patchPanelMeta(p.id, { assetId: a.id, assetIsFinal: false }))
+        if (!linked) {
+          // 그 사이 컷이 지워졌거나 저장에 실패: 만든 그림은 '연결 안 된 이미지'로 보관하고 개수에서 뺀다
+          const cur = await getEpisode(ep.id)
+          if (cur) await patchEpisode(cur.id, { looseAssetIds: [...(cur.looseAssetIds ?? []), a.id] })
+          await ws.reload()
+          skipped += 1
+          continue
+        }
         done += 1
         setState({ done, total: list.length })
       }
-      setState({ done, total: list.length, msg: `컷 ${done}개 이미지를 만들었어요. 컷마다 확인하고, 마음에 안 들면 ‘Gemini로 다시 만들기’를 눌러 주세요.`, kind: 'ok' })
+      setState({ done, total: list.length, msg: `컷 ${done}개 이미지를 만들었어요. 컷마다 확인하고, 마음에 안 들면 ‘Gemini로 다시 만들기’를 눌러 주세요.${skipNote()}`, kind: 'ok' })
     } catch (e) {
-      setState({ done, total: list.length, msg: `${(e as Error).message} (${done}개는 만들어 두었어요. 다시 누르면 남은 컷부터 이어서 만들어요.)`, kind: 'error' })
+      setState({ done, total: list.length, msg: `${(e as Error).message} (${done}개는 만들어 두었어요. 다시 누르면 남은 컷부터 이어서 만들어요.)${skipNote()}`, kind: 'error' })
     } finally {
       setRunning(false)
     }
