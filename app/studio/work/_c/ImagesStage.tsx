@@ -1,7 +1,7 @@
 'use client'
 
 import { categoryOf } from '@/lib/work/cardCategory'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { deleteAssetIfUnused, getEpisode, patchEpisode, patchPanelMeta, putAsset, setStatus, imageMemoOf } from '@/lib/work/repo'
 import { dialogueLines, sceneDescription } from '@/lib/work/prompts'
 import { cardName, cardSettings } from '@/lib/work/cards'
@@ -46,6 +46,7 @@ export default function ImagesStage() {
         )}
         {!confirmed && <Notice>콘티 확정 전이에요. 첨부는 가능하지만 확정 후 작업을 권해요.</Notice>}
         {ep.contentType === 'cardnews' && canRender(designOf(cardSettings(ws.settings))) && <RenderBox />}
+        {ep.contentType !== 'cardnews' && ws.imageReady && <BatchGen />}
         <FigmaBox />
         {['confirmed_panels'].includes(ep.status) && (
           <button type="button" className="btn primary block" onClick={() => ws.act(() => setStatus(ep, 'illustrating', '이미지 작업 시작'), '이미지 작업을 시작했어요.')}>
@@ -116,6 +117,69 @@ export default function ImagesStage() {
         게시 준비로 →
       </button>
       {big && <Lightbox id={big.id} alt={big.alt} onClose={() => setBig(undefined)} />}
+    </div>
+  )
+}
+
+/** 이미지가 아직 없는 컷을 순서대로 Gemini로 한 번에 만든다. 이미 있는 이미지는 건드리지 않고, 실패하면 거기서 멈춘다. */
+function BatchGen() {
+  const ws = useWS()
+  const { ep, b } = ws
+  const [state, setState] = useState<{ done: number; total: number; msg?: string; kind?: 'ok' | 'error' }>()
+  const [running, setRunning] = useState(false)
+  const stopRef = useRef(false)
+  const targets = b.panels.map((p, i) => ({ p, i })).filter(({ p }) => !p.assetId)
+  if (b.panels.length === 0) return null
+
+  async function run() {
+    const list = targets
+    if (!list.length) return
+    if (!confirm(`이미지가 없는 컷 ${list.length}개를 Gemini로 차례로 만들어요. 컷마다 10~30초 걸리고 생성 비용이 들어요. 시작할까요?`)) return
+    stopRef.current = false
+    setRunning(true)
+    setState({ done: 0, total: list.length })
+    const plan = shotPlan(b.panels)
+    const memo = imageMemoOf(ep, ws.settings)
+    const refIds = ws.settings.referenceAssetIds.slice(0, MAX_REFS)
+    let done = 0
+    try {
+      const refs = await referencePayload(refIds, ws.settings.sheetAssetId)
+      for (const { p, i } of list) {
+        if (stopRef.current) {
+          setState({ done, total: list.length, msg: `${done}개 만들고 멈췄어요.`, kind: 'ok' })
+          return
+        }
+        const shot = plan[i]?.shot ?? 'medium'
+        const near = [plan[i - 1]?.shot, plan[i + 1]?.shot].filter((x): x is Shot => !!x)
+        const r = await aiImage(cutGenPrompt(p, i, ws.settings, memo, refIds.length, shot, near), refs, memo.ratio)
+        if ('error' in r && r.error) throw new Error(`컷 ${i + 1}: ${r.error}`)
+        const file = aiImageFile(r as { mimeType: string; data: string }, `gemini-${i + 1}`)
+        const a = await putAsset(file, 'panel')
+        await ws.act(() => patchPanelMeta(p.id, { assetId: a.id, assetIsFinal: false }))
+        done += 1
+        setState({ done, total: list.length })
+      }
+      setState({ done, total: list.length, msg: `컷 ${done}개 이미지를 만들었어요. 컷마다 확인하고, 마음에 안 들면 ‘Gemini로 다시 만들기’를 눌러 주세요.`, kind: 'ok' })
+    } catch (e) {
+      setState({ done, total: list.length, msg: `${(e as Error).message} (${done}개는 만들어 두었어요. 다시 누르면 남은 컷부터 이어서 만들어요.)`, kind: 'error' })
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  return (
+    <div className="stack">
+      <div className="row-inline wraps">
+        <button type="button" className="btn primary" disabled={running || !targets.length} onClick={run}>
+          {running ? `Gemini 그리는 중… ${state?.done ?? 0}/${state?.total ?? targets.length}` : targets.length ? `이미지 없는 컷 ${targets.length}개 한 번에 만들기` : '모든 컷에 이미지가 있어요'}
+        </button>
+        {running && (
+          <button type="button" className="btn ghost small" onClick={() => (stopRef.current = true)}>
+            지금 컷까지만 만들고 멈추기
+          </button>
+        )}
+      </div>
+      {state?.msg && <Notice kind={state.kind === 'error' ? 'error' : 'ok'}>{state.msg}</Notice>}
     </div>
   )
 }
