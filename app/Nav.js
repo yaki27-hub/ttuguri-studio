@@ -31,7 +31,7 @@ export default async function Nav({ active, mobile = true }) {
     <aside className={`side-nav${mobile ? '' : ' no-mobile'}`}>
       <Link href="/studio/work" className="side-brand">
         <span className={`brand-mark ${channel === 'card' ? 'card' : ''}`} aria-hidden>{CHANNELS[channel].mark}</span>
-        {channel === 'card' ? 'AI 카드뉴스' : '뚜구리 스튜디오'}
+        {channel === 'card' ? '어쩌다 발견' : '뚜구리 스튜디오'}
       </Link>
       <ChannelSwitch channel={channel} />
       <nav className="tabs" aria-label="메뉴">

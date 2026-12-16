@@ -211,7 +211,7 @@ export default function SettingsClient({ env, channel = 'toon' }: { env: Env; ch
               : 'IG_ACCESS_TOKEN / IG_USER_ID 없음'}
           </li>
           <li className={!env.instagramCard.ready ? 'bad' : env.instagramCard.daysLeft !== null && env.instagramCard.daysLeft <= 14 ? 'warn' : 'ok'}>
-            {env.instagramCard.ready ? '✓' : '✕'} 인스타그램 (AI 카드뉴스 계정) —{' '}
+            {env.instagramCard.ready ? '✓' : '✕'} 인스타그램 (어쩌다 발견 계정) —{' '}
             {env.instagramCard.ready
               ? `토큰 만료 ${env.instagramCard.expires || '미입력'}${env.instagramCard.daysLeft !== null ? ` (${env.instagramCard.daysLeft > 0 ? `${env.instagramCard.daysLeft}일 남음` : '만료됨'})` : ''}`
               : 'CARD_IG_ACCESS_TOKEN / CARD_IG_USER_ID 없음 (CARD_TOKEN_EXPIRES_AT, CARD_SINCE_DATE 도 함께)'}

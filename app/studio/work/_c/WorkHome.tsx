@@ -100,7 +100,7 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
   return (
     <>
       <header className="sub-top">
-        <h1>{card ? 'AI 카드뉴스 작업' : '작업'}</h1>
+        <h1>{card ? '어쩌다 발견 작업' : '작업'}</h1>
         <SaveIndicator />
       </header>
 
