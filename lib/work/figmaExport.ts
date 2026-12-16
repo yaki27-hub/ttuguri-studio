@@ -8,6 +8,7 @@ import { CARD_FIELD_LABEL, cardName, cardRole } from './cards'
 import { getAsset } from './repo'
 import { brandOf, coverOnlyImage, designOf } from './cardDesign'
 import { categoryOf } from './cardCategory'
+import { TYPO_SLOTS, fontOf, typoFor, type TextStyle, type TypoSlot } from './cardTypo'
 import type { CardBrand, CardDesign, CardNewsSettings } from './types'
 import type { Episode, ImageMemo, Panel } from './types'
 import type { FigmaStyle } from './artGuide'
@@ -56,6 +57,11 @@ export interface FigmaFrame {
   /** 릴스: 그림 위·아래 끝 색 (여백을 같은 색으로 이어 칠한다) */
   edge?: { top: string; bottom: string }
   texts: FigmaText[]
+  /**
+   * 카드뉴스: 사이트에서 정한 글자 디자인 (lib/work/cardTypo — 1080 기준 px, 행간은 배수).
+   * 정보용 추가 필드라 플러그인 v10 은 읽지 않고 템플릿 기본값으로 그린다 (읽게 되면 플러그인 버전을 올릴 것).
+   */
+  typo?: Record<TypoSlot, TextStyle & { family: string }>
 }
 
 export interface FigmaExport {
@@ -149,7 +155,12 @@ export async function buildFigmaExport(
       if (p.direction.trim()) texts.push({ role: 'highlight', name: '강조', text: p.direction.trim(), field: 'direction' })
       if (p.dialogue.trim()) texts.push({ role: 'tag', name: '태그', text: p.dialogue.trim(), field: 'dialogue' })
       if (p.action.trim()) texts.push({ role: 'source', name: '출처', text: p.action.trim(), field: 'action' })
-      frames.push({ name: cardName(i, panels.length), panelId: p.id, kind: role, image, texts })
+      const d = designOf(cardnews ?? {})
+      const typo = Object.fromEntries(TYPO_SLOTS.map((s) => {
+        const { changed: _c, ...st } = typoFor(d, s, ep, p)
+        return [s, { ...st, family: fontOf(st.font).family }]
+      })) as FigmaFrame['typo']
+      frames.push({ name: cardName(i, panels.length), panelId: p.id, kind: role, image, texts, typo })
     } else {
       // 릴스: 모든 컷 위쪽에 제목을 크게 (첫 컷 것만 사이트로 돌아가 첫 화면 문구가 된다)
       if (reels && reelsTitle) texts.push({ role: 'reelsTitle', name: '릴스 제목', text: reelsTitle, field: i === 0 && ep.hookText?.trim() ? 'hook' : ('' as TextField) })

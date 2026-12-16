@@ -10,6 +10,7 @@ import { categoryOf } from '@/lib/work/cardCategory'
 import { cardRecommendPrompt } from '../trends/actions'
 import { aiDraft } from '../work/actions'
 import { CopyButton, Notice } from '../work/_c/ui'
+import { makeCandidates } from '@/lib/work/cardTitles'
 
 /** 카드뉴스 채널의 소재 추천: 오늘 해외 소식(어쩌다 발견 5개 카테고리)에서 3개 */
 export default function CardRecommend({ aiReady }: { aiReady: boolean }) {
@@ -55,6 +56,7 @@ export default function CardRecommend({ aiReady }: { aiReady: boolean }) {
       title: t.title.slice(0, 40),
       titleIsAuto: false,
       hookText: t.hook || undefined,
+      titleCandidates: makeCandidates(t.hooks.length ? t.hooks : [t.hook], 'idea'),
       cardCategory: pickCategory(t, news),
       links: src.map((n) => ({ id: crypto.randomUUID(), url: n.url, note: `${n.source} · ${n.title}` })),
     })

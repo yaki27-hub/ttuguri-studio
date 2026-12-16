@@ -465,7 +465,7 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12p
 
 /* 카드뉴스 '어쩌다 발견' 미리보기 — 864×1080 좌표를 --u 로 줄임 (lib/work/cardDesign.ts · 플러그인 buildEojjeoda 와 짝) */
 .pv-cards li { container-type: inline-size; }
-.eoj { --u: calc(100cqw / 864); --eoj-accent: #00EEFF; position: relative; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 10px; background: #1A1A1A; color: #fff; font-family: 'Pretendard', 'Noto Sans KR', system-ui, sans-serif; }
+.eoj { --u: calc(100cqw / 864); --p: calc(100cqw / 1080); --eoj-accent: #00EEFF; position: relative; width: 100%; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 10px; background: #1A1A1A; color: #fff; font-family: 'Pretendard', 'Noto Sans KR', system-ui, sans-serif; }
 .eoj.cover { background: #000; }
 .eoj > * { position: absolute; }
 .eoj-rule { left: calc(64 * var(--u)); width: calc(736 * var(--u)); height: max(1px, calc(2 * var(--u))); background: var(--eoj-accent); }
@@ -630,3 +630,26 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12p
 .cboard-meta { display: flex; flex-wrap: wrap; gap: 4px; }
 .cboard-meta .cat-chip { margin-right: 0; }
 @media (max-width: 720px) { .cboard { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 슬라이드 PNG가 없거나 낡았을 때 실시간 합성 미리보기 */
+.pv-live { position: relative; container-type: inline-size; }
+.pv-state { position: absolute; left: 6px; top: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255,255,255,.92); color: #6b5e4f; }
+.pv-state.stale { background: #fbf0dc; color: #8a5a12; }
+
+/* 카드뉴스 글자 디자인 */
+.typo-edit { margin-top: 4px; border: 1px dashed var(--line); border-radius: 10px; padding: 6px 10px; }
+.typo-edit summary { cursor: pointer; font-weight: 700; }
+.typo-row { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 8px 0; }
+.typo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.typo-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
+.typo-grid select, .typo-grid input { font: inherit; font-size: 14px; color: var(--text); }
+.typo-grid input[type="color"] { height: 32px; padding: 0 2px; }
+
+/* 표지 제목 후보 */
+.title-pick { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; background: var(--surface); }
+.title-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.title-list li { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; }
+.title-list li.on { border-color: var(--accent); background: var(--accent-soft); }
+.title-list .title-text { flex: 1 1 200px; min-width: 0; text-align: left; border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--text); cursor: pointer; }
+.title-list textarea { flex: 1 1 200px; font: inherit; }
+.title-pick .row-inline textarea { flex: 1 1 200px; font: inherit; }

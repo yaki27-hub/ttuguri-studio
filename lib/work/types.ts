@@ -116,6 +116,18 @@ export interface Episode extends Base {
   /** 대기 목록에서 만들 때 남긴 안내 (못 읽은 기사, 멈춘 이유 등) */
   queueNote?: string
   queuedAt?: ISO
+  /** 카드뉴스: 이 편 전체에 적용한 글자 디자인 (장마다 따로 바꾼 값은 Panel.cardTypo) */
+  cardTypo?: import('./cardTypo').CardTypo
+  /** 카드뉴스: 표지 후킹 제목 후보 */
+  titleCandidates?: TitleCandidate[]
+}
+
+export interface TitleCandidate {
+  id: string
+  text: string
+  /** idea = 소재 아이디어에서 온 것, ai = 다시 추천, manual = 직접 적음, memo = 원문 메모에서 옮긴 것 */
+  source: 'idea' | 'ai' | 'manual' | 'memo'
+  at: ISO
 }
 
 export type QueueState = 'waiting' | 'running' | 'done' | 'check'
@@ -184,6 +196,8 @@ export interface Panel extends Base {
   revision: number
   assetId?: string
   assetIsFinal: boolean
+  /** 카드뉴스: 이 장만 바꾼 글자 디자인 (lib/work/cardTypo) */
+  cardTypo?: import('./cardTypo').CardTypo
 }
 
 export type PanelSnapshot = Pick<
@@ -207,6 +221,12 @@ export interface Slide extends Base {
   assetId?: string
   altText: string
   isFinalImage: boolean
+  /** 카드뉴스: 이 PNG를 만들 때의 입력 지문 (장 글·그림·글자 디자인·템플릿·쪽 번호). 다르면 PNG가 낡은 것 */
+  renderKey?: string
+  /** 대체텍스트를 쓸 때의 장 글 지문. 다르면 대체텍스트가 예전 글 기준 */
+  altKey?: string
+  /** true = 자동으로 쓴 대체텍스트(글이 바뀌면 새로 쓴다), false = 직접 고친 것(경고만) */
+  altAuto?: boolean
 }
 
 export interface Asset extends Base {

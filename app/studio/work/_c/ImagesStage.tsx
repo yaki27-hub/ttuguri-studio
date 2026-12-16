@@ -7,6 +7,7 @@ import { dialogueLines, sceneDescription } from '@/lib/work/prompts'
 import { cardName, cardSettings } from '@/lib/work/cards'
 import { brandOf, cardRefIds, coverOnlyImage, designOf } from '@/lib/work/cardDesign'
 import { applyRendered, canRender, renderCards } from '@/lib/work/cardRender'
+import { cardSyncRows, renderCtxOf } from '@/lib/work/cardSync'
 import { cardGenPrompt, cutGenPrompt, higgsfieldPrompt } from '@/lib/work/imagegen'
 import { SHOTS, SHOT_HINT, SHOT_LABEL, shotPlan } from '@/lib/work/shots'
 import type { Shot } from '@/lib/work/types'
@@ -352,18 +353,23 @@ function RenderBox() {
   const todo = b.panels.filter((p) => !(p.assetIsFinal && p.assetId))
   const mint = designOf(cardSettings(ws.settings)) === 'mint'
   const noArt = mint ? b.panels.filter((p) => !p.assetId).length : b.panels.length > 0 && !b.panels[0].assetId ? 1 : 0
+  const ctx = renderCtxOf(ep, ws.settings)
+  const rows = cardSyncRows(b.panels, b.slides, ctx)
+  // 글·디자인이 바뀌었거나 PNG가 없는 장 (피그마 완성본 장은 빼고)
+  const changed = rows.filter((r) => (r.image === 'stale' || r.image === 'missing') && todo.includes(r.panel)).map((r) => r.panel)
+  const staleAlt = rows.filter((r) => r.slide && r.alt === 'stale').length
 
-  async function run() {
+  async function run(only?: typeof todo) {
     setBusy(true)
     setMsg('')
     try {
-      const cat = categoryOf(ep.cardCategory)
-      const out = await renderCards(designOf(cardSettings(ws.settings)), todo, brandOf(cardSettings(ws.settings)).series, b.panels, cat && { text: cat.label, color: cat.color })
+      const list = only ?? todo
+      const out = await renderCards(ctx, list, b.panels)
       const n = await ws.act(() => applyRendered(ep.id, b.panels, b.slides, out))
       const over = out.filter((r) => r.overflow).map((r) => cardName(b.panels.findIndex((p) => p.id === r.panelId), b.panels.length))
       setWarn(over.length > 0)
       if (n !== undefined)
-        setMsg(`${out.length}장을 PNG로 만들어 게시 슬라이드 ${n}장에 붙였어요.${over.length ? ` 본문이 넘치는 장: ${over.join(', ')} — 글을 줄이고 다시 만들어 주세요.` : ''} 글을 고치면 다시 누르면 돼요.`)
+        setMsg(`${out.length}장을 PNG로 만들어 게시 슬라이드 ${n}장에 붙였어요. 대체텍스트도 지금 글 기준으로 맞췄어요(직접 고친 것은 그대로).${over.length ? ` 본문이 넘치는 장: ${over.join(', ')} — 글을 줄이고 다시 만들어 주세요.` : ''} 그림은 다시 만들지 않아요.`)
     } catch (e) {
       setMsg(`만들지 못했어요: ${(e as Error).message}`)
     } finally {
@@ -374,11 +380,22 @@ function RenderBox() {
   return (
     <div className="figma-box">
       <div className="row-inline wraps">
-        <button type="button" className="btn small primary" disabled={busy || !b.panels.length} onClick={run}>
+        <button type="button" className="btn small primary" disabled={busy || !b.panels.length} onClick={() => run()}>
           {busy ? '그리는 중…' : `완성본 PNG 만들기 (${todo.length}장)`}
         </button>
+        {b.slides.length > 0 && changed.length > 0 && changed.length < todo.length && (
+          <button type="button" className="btn small" disabled={busy} onClick={() => run(changed)}>
+            바뀐 장만 다시 만들기 ({changed.length}장)
+          </button>
+        )}
         <span className="muted small">피그마 없이 템플릿대로 1080×1350 · 게시 슬라이드에 바로 붙어요</span>
       </div>
+      {b.slides.length > 0 && changed.length > 0 && (
+        <Notice kind="warn">
+          글이나 글자 디자인이 바뀐 장, 또는 PNG가 없는 장이 {changed.length}개 있어요: {changed.map((p) => cardName(b.panels.indexOf(p), b.panels.length)).join(', ')}. 다시 만들어야 게시 이미지에 반영돼요.
+        </Notice>
+      )}
+      {staleAlt > 0 && <p className="hint">대체텍스트가 예전 글 기준인 장이 {staleAlt}개 있어요. PNG를 다시 만들면 자동으로 쓴 대체텍스트는 지금 글로 바뀌어요.</p>}
       {noArt > 0 && <p className="hint">{mint ? `그림이 없는 장이 ${noArt}개 있어요. 없으면 민트 단색 배경으로 나와요.` : '표지 그림이 아직 없어요. 없으면 표지 위쪽이 검게 나와요.'}</p>}
       {todo.length < b.panels.length && <p className="hint">피그마 완성본이 붙은 {b.panels.length - todo.length}장은 그리지 않고 그 완성본을 써요.</p>}
       {msg && (warn ? <Notice kind="warn">{msg}</Notice> : <p className="small">{msg}</p>)}

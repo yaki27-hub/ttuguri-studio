@@ -13,6 +13,8 @@ import type { Episode, Panel } from '@/lib/work/types'
 import { CopyButton, Field, Notice } from './ui'
 import GenBox from './GenBox'
 import { useWS } from './Workspace'
+import CardTypoEditor from './CardTypoEditor'
+import CardTitlePicker from './CardTitlePicker'
 
 /** 카드뉴스 2단계: 장 구성 (인스타툰의 콘티 자리) */
 export default function CardStage() {
@@ -245,7 +247,12 @@ function CardEditor({ p, i, count, onMove }: { p: Panel; i: number; count: numbe
             onChange={(v) => edit({ dialogue: v })}
           />
         )}
-        <Field label={F.headline} value={p.scene} readOnly={p.locked} rows={1} onChange={(v) => edit({ scene: v })} className="wide dialogue" hint={<Count v={p.scene} max={L.headline} />} />
+        {role === 'cover' && (
+          <div className="wide">
+            <CardTitlePicker cover={p} />
+          </div>
+        )}
+        <Field label={F.headline} value={p.scene} readOnly={p.locked} rows={1} onChange={(v) => edit({ scene: v })} className="wide dialogue" hint={<>{<Count v={p.scene} max={L.headline} />} · Enter로 줄바꿈</>} />
         <Field label={story && role !== 'cover' ? `${F.body} (문단은 빈 줄로)` : F.body} value={p.narration} readOnly={p.locked} rows={story && role !== 'cover' ? 6 : 2} onChange={(v) => edit({ narration: v })} className="wide" hint={<Count v={p.narration} max={L.body} />} />
         <Field
           label={mint ? '제목 강조 (세이지 형광펜으로 칠할 부분, 선택)' : seodang ? '제목 강조 단어 (청록색으로 칠할 부분)' : '강조 한 줄 (선택)'}
@@ -258,6 +265,9 @@ function CardEditor({ p, i, count, onMove }: { p: Panel; i: number; count: numbe
         {story && <Field label="출처 (예: Quanta Magazine)" single value={p.action} readOnly={p.locked} onChange={(v) => edit({ action: v })} />}
         <Field label="이미지 메모" value={p.productionNotes} readOnly={p.locked} rows={1} onChange={(v) => edit({ productionNotes: v })} placeholder="이 장 문구에 맞는 그림 한 줄" />
         <Field label="확인 필요 (수치·제도·출처)" value={p.adaptationNotes} readOnly={p.locked} rows={1} onChange={(v) => edit({ adaptationNotes: v })} className="wide" placeholder="확인이 끝나면 비워 두세요" />
+        <div className="wide">
+          <CardTypoEditor p={p} i={i} />
+        </div>
       </div>
       {p.locked ? (
         <p className="hint">잠긴 장은 직접 편집과 생성 반영이 막혀요. 순서 변경은 가능해요.</p>
