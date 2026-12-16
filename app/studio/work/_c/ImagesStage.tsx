@@ -21,6 +21,7 @@ import JSZip from 'jszip'
 import type { Panel } from '@/lib/work/types'
 import { AssetImage, CopyButton, FilePick, Lightbox, Modal, Notice } from './ui'
 import { useWS } from './Workspace'
+import ToonBox from './ToonBox'
 
 export default function ImagesStage() {
   const ws = useWS()
@@ -48,6 +49,7 @@ export default function ImagesStage() {
         {!confirmed && <Notice>콘티 확정 전이에요. 첨부는 가능하지만 확정 후 작업을 권해요.</Notice>}
         {ep.contentType === 'cardnews' && canRender(designOfEp(ep, ws.settings)) && <RenderBox />}
         {ep.contentType !== 'cardnews' && ws.imageReady && <BatchGen />}
+        {ep.contentType !== 'cardnews' && <ToonBox />}
         <FigmaBox />
         {['confirmed_panels'].includes(ep.status) && (
           <button type="button" className="btn primary block" onClick={() => ws.act(() => setStatus(ep, 'illustrating', '이미지 작업 시작'), '이미지 작업을 시작했어요.')}>
