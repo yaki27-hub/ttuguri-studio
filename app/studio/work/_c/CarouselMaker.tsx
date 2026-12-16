@@ -13,6 +13,7 @@ import type { Reference } from '@/lib/work/types'
 import { cardRecommendPrompt } from '../../trends/actions'
 import { aiDraft, readArticle } from '../actions'
 import { readOpts } from './QueueBox'
+import { makeCandidates } from '@/lib/work/cardTitles'
 
 const PREF_KEY = 'carousel-maker'
 const IDEA_COUNT = 5
@@ -147,6 +148,7 @@ export default function CarouselMaker({ refs, aiReady, onChange }: { refs: Refer
         title: t.title.slice(0, 40),
         titleIsAuto: false,
         hookText: hook || undefined,
+        titleCandidates: makeCandidates([hook, ...t.hooks], 'idea'),
         cardCategory: pickCategory(t, news),
         cardCount: pref.len,
         ...(pref.src === 'mine' && mineRefs.length ? { referenceIds: mineRefs.map((r) => r.id) } : {}),

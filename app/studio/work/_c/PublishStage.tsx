@@ -5,7 +5,8 @@ import {
   deleteAssetIfUnused, deleteMetric, logActivity, newMetric, newPublication, newSlide, putAsset, saveMetric, savePublication, saveSlides, setStatus,
 } from '@/lib/work/repo'
 import { parsePublish, publishPrompt, type PublishOut } from '@/lib/work/prompts'
-import { cardPublishPrompt } from '@/lib/work/cards'
+import { cardName, cardPublishPrompt } from '@/lib/work/cards'
+import { SLIDE_STATE_LABEL, altFromPanel, altKeyOf, altState, cardSyncRows, renderCtxOf } from '@/lib/work/cardSync'
 import { saver } from '@/lib/work/saver'
 import { downloadBlob, fmtDateTime, fromLocalInput, toLocalInput } from '@/lib/work/format'
 import { ART_CHECKS, ART_GUIDE_VERSION } from '@/lib/work/artGuide'
@@ -35,6 +36,14 @@ export default function PublishStage() {
   const [issues, setIssues] = useState<PackageIssue[]>()
   const [busy, setBusy] = useState('')
   const [publishOpen, setPublishOpen] = useState(false)
+  const card = ep.contentType === 'cardnews'
+  const rows = card ? cardSyncRows(b.panels, slides, renderCtxOf(ep, ws.settings)) : []
+  const staleImg = rows.filter((r) => r.slide && (r.image === 'stale' || r.image === 'missing')).length
+  const staleAlt = rows.filter((r) => r.slide && r.alt === 'stale').length
+  const syncNote =
+    staleImg || staleAlt
+      ? `${staleImg ? `글·디자인이 바뀌었거나 PNG가 없는 장 ${staleImg}개` : ''}${staleImg && staleAlt ? ', ' : ''}${staleAlt ? `대체텍스트가 예전 글 기준인 장 ${staleAlt}개` : ''}가 있어요. 이미지 단계에서 완성본 PNG를 다시 만들면 맞춰져요.`
+      : ''
   const slidesRef = useRef(slides)
   const pubRef = useRef(pub)
   slidesRef.current = slides
@@ -113,6 +122,7 @@ export default function PublishStage() {
           </button>
         </div>
 
+        {card && syncNote && <Notice kind="warn">{syncNote}</Notice>}
         <ol className="slide-list">
           {slides.map((s, i) => (
             <li key={s.id} className="slide-card">
@@ -201,13 +211,41 @@ export default function PublishStage() {
                     대사까지 들어간 최종 이미지예요
                   </label>
                 )}
-                <Field
-                  label="대체텍스트"
-                  value={s.altText}
-                  rows={2}
-                  onChange={(v) => editSlides(slides.map((x) => (x.id === s.id ? { ...x, altText: v } : x)))}
-                  hint="이미지 자체는 바뀌지 않아요."
-                />
+                {(() => {
+                  // 카드뉴스: 이 슬라이드의 장 (장 하나 = 슬라이드 한 장)
+                  const row = card ? rows.find((r) => r.slide?.id === s.id) : undefined
+                  const p = row?.panel
+                  return (
+                    <>
+                      {row && SLIDE_STATE_LABEL[row.image] && row.image !== 'fresh' && (
+                        <p className={`small ${row.image === 'stale' || row.image === 'missing' ? 'warn-text' : 'muted'}`}>
+                          {cardName(row.index, b.panels.length)} · {SLIDE_STATE_LABEL[row.image]}
+                          {row.image === 'stale' || row.image === 'missing' ? ' (이미지 단계 → 완성본 PNG 만들기)' : ''}
+                        </p>
+                      )}
+                      <Field
+                        label="대체텍스트"
+                        value={s.altText}
+                        rows={2}
+                        // 직접 고친 대체텍스트는 글이 바뀌어도 자동으로 덮어쓰지 않는다
+                        onChange={(v) => editSlides(slides.map((x) => (x.id === s.id ? { ...x, altText: v, altAuto: false, ...(p ? { altKey: altKeyOf(p) } : {}) } : x)))}
+                        hint="이미지 자체는 바뀌지 않아요."
+                      />
+                      {p && row && altState(s, p) === 'stale' && (
+                        <p className="small warn-text">
+                          대체텍스트가 예전 글 기준이에요.{' '}
+                          <button
+                            type="button"
+                            className="linklike"
+                            onClick={() => editSlides(slides.map((x) => (x.id === s.id ? { ...x, altText: altFromPanel(p, row.index, b.panels.length), altKey: altKeyOf(p), altAuto: true } : x)))}
+                          >
+                            지금 글로 바꾸기
+                          </button>
+                        </p>
+                      )}
+                    </>
+                  )
+                })()}
               </div>
             </li>
           ))}
@@ -275,7 +313,10 @@ export default function PublishStage() {
             const alt = new Map(o.slides.filter((x) => x.slideId).map((x) => [x.slideId, x.altText]))
             const next = cur.map((x, i) => {
               const t = alt.get(x.id) ?? (created || !o.slides[i]?.slideId ? o.slides[i]?.altText : undefined)
-              return t ? { ...x, altText: t } : x
+              if (!t) return x
+              // AI가 지금 글로 쓴 대체텍스트: 글 지문을 남겨 두고, 글이 바뀌면 PNG를 다시 만들 때 새로 쓴다
+              const p = x.panelIds.length === 1 ? b.panels.find((y) => y.id === x.panelIds[0]) : undefined
+              return { ...x, altText: t, altAuto: true, ...(p ? { altKey: altKeyOf(p) } : {}) }
             })
             editSlides(next, created)
             await saver.flush()
@@ -355,6 +396,7 @@ export default function PublishStage() {
             className="btn primary block"
             disabled={!imagesOk || !!busy}
             onClick={async () => {
+              if (syncNote && !confirm(`${syncNote}\n그래도 지금 상태로 게시 패키지를 받을까요?`)) return
               setBusy('zip')
               try {
                 await saver.flush()

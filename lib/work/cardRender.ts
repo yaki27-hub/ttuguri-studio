@@ -7,6 +7,8 @@
 import { deleteAssetIfUnused, getAsset, newSlide, putAsset, saveSlides } from './repo'
 import type { CardDesign, Panel, Slide } from './types'
 import { MINT } from './cardDesign'
+import { eojBodySteps, eojCoverTitleLeading, eojCoverTitleSize, fontOf, loadTypoFonts, typoAll, type ResolvedStyle, type TypoAlign } from './cardTypo'
+import { nextAlt, renderKeyOf, type RenderCtx } from './cardSync'
 
 export const RENDER_W = 1080
 export const RENDER_H = 1350
@@ -21,10 +23,12 @@ interface Font {
   weight: number
   size: number
   spacing?: number
+  /** CSS font-family (없으면 Pretendard) */
+  family?: string
 }
 
 function setFont(g: Ctx, f: Font) {
-  g.font = `${f.weight} ${f.size}px ${FAMILY}`
+  g.font = `${f.weight} ${f.size}px ${f.family ?? FAMILY}`
   // 자간: 지원하는 브라우저만 (크롬·사파리 17+). 안 되면 0
   if ('letterSpacing' in g) (g as Ctx & { letterSpacing: string }).letterSpacing = `${f.spacing ?? 0}px`
 }
@@ -127,6 +131,13 @@ interface Block {
   /** 강조를 형광펜(글자 뒤 띠)으로 칠할 색 — 있으면 글자색은 그대로 */
   mark?: string
   width: number
+  /** 줄 정렬 (기본 왼쪽) */
+  align?: TypoAlign
+}
+
+/** 글자 디자인 → 그리기 값 (size·line 을 따로 줄 때는 덮어쓴다) */
+function fontFrom(s: ResolvedStyle, size = s.size): Font {
+  return { weight: s.weight, size, spacing: s.tracking, family: fontOf(s.font).family }
 }
 
 /** 줄 수·높이만 잰다 */
@@ -136,14 +147,15 @@ function layout(g: Ctx, b: Block) {
   return { lines, height: lines.length * b.lineH }
 }
 
-/** 그린다 (left, top 기준). 돌려주는 값: 높이 */
+/** 그린다 (left, top 기준, 정렬은 b.width 안에서). 돌려주는 값: 높이 */
 function draw(g: Ctx, b: Block, x: number, top: number, align: 'left' | 'right' = 'left') {
   const { lines, height } = layout(g, b)
   g.textBaseline = 'alphabetic'
   g.textAlign = 'left'
   lines.forEach(([s, e], i) => {
     const y = baseline(g, top + i * b.lineH, b.lineH)
-    let cx = align === 'right' ? x - measure(g, b.text.slice(s, e)) : x
+    const lw = measure(g, b.text.slice(s, e))
+    let cx = align === 'right' ? x - lw : b.align === 'center' ? x + (b.width - lw) / 2 : b.align === 'right' ? x + b.width - lw : x
     // 강조 경계에서 조각내 색을 바꿔 그린다
     const cuts = [s, e]
     if (b.accent) for (const c of b.accent) if (c > s && c < e) cuts.push(c)
@@ -219,11 +231,13 @@ const paras = (t: string) =>
     .map((x) => x.trim())
     .filter(Boolean)
 
-/** 쓸 글꼴(필요한 글자 조각까지) 받아 두기 — Pretendard 는 글자 범위별로 나눠 받는 웹폰트라 미리 불러야 캔버스에 나온다 */
-async function loadFonts(text: string) {
+/** 쓸 글꼴(필요한 글자 조각까지) 받아 두기 — 한글 웹폰트는 글자 범위별로 나눠 받아서 미리 불러야 캔버스에 나온다 */
+async function loadFonts(text: string, styles: ResolvedStyle[]) {
   if (typeof document === 'undefined' || !document.fonts) return
   const sample = text || '가'
+  // 알약·쪽수 등 템플릿 고정 글자는 Pretendard
   await Promise.all([W8.heavy, W8.medium, W8.regular].map((w) => document.fonts.load(`${w} 32px ${FAMILY}`, sample).catch(() => [])))
+  await loadTypoFonts(styles, sample)
 }
 
 export interface RenderedCard {
@@ -231,6 +245,8 @@ export interface RenderedCard {
   blob: Blob
   /** 본문이 가장 작은 글자로도 넘친 장 */
   overflow: boolean
+  /** 그릴 때의 입력 지문 (lib/work/cardSync renderKeyOf) */
+  renderKey: string
 }
 
 async function heroOf(p: Panel) {
@@ -245,7 +261,9 @@ async function heroOf(p: Panel) {
 }
 
 /** 한 장 그리기 */
-async function renderOne(p: Panel, i: number, n: number, series: string): Promise<RenderedCard> {
+async function renderOne(p: Panel, i: number, n: number, ctx: RenderCtx): Promise<RenderedCard> {
+  const series = ctx.series
+  const T = typoAll(ctx.design, ctx.ep, p)
   const W = RENDER_W
   const H = RENDER_H
   const k = W / 864
@@ -291,15 +309,16 @@ async function renderOne(p: Panel, i: number, n: number, series: string): Promis
     const CW = 760 * k
     let y = H - 108 * k
     if (body) {
-      const b: Block = { text: body, font: { weight: W8.regular, size: 34 * k, spacing: -0.5 * k }, lineH: 54 * k, color: C.ink, width: CW }
+      const S = T.subtitle
+      const b: Block = { text: body, font: fontFrom(S), lineH: S.size * S.leading, color: S.color, width: CW, align: S.align }
       const h = layout(g, b).height
       draw(g, b, CX, y - h)
       y = y - h - 34 * k
     }
     if (head) {
-      const longest = Math.max(...head.split('\n').map((l) => l.length))
-      const size = longest <= 14 ? 77 : longest <= 18 ? 64 : 54
-      const t: Block = { text: head, font: { weight: W8.heavy, size: size * k, spacing: -2 * k }, lineH: ((size * 100) / 77) * k, color: C.ink, width: CW, accent: accentRange(head, p.direction, false) }
+      const S = T.title
+      const size = eojCoverTitleSize(S, head)
+      const t: Block = { text: head, font: fontFrom(S, size), lineH: size * eojCoverTitleLeading(S), color: S.color, hot: S.accent, width: CW, accent: accentRange(head, p.direction, false), align: S.align }
       const h = layout(g, t).height
       draw(g, t, CX, y - h)
       y = y - h - 8 * k
@@ -316,7 +335,8 @@ async function renderOne(p: Panel, i: number, n: number, series: string): Promis
 
     let y = 147 * k
     if (head) {
-      const t: Block = { text: head, font: { weight: W8.heavy, size: 77 * k, spacing: -2 * k }, lineH: 104 * k, color: C.ink, width: IW, accent: accentRange(head, p.direction, true) }
+      const S = T.title
+      const t: Block = { text: head, font: fontFrom(S), lineH: S.size * S.leading, color: S.color, hot: S.accent, width: IW, accent: accentRange(head, p.direction, true), align: S.align }
       y += draw(g, t, X, y) + 50 * k
     }
     y = Math.max(y, 405 * k)
@@ -324,26 +344,28 @@ async function renderOne(p: Panel, i: number, n: number, series: string): Promis
     // 아래: 해시태그(없으면 출처) · 쪽수
     const footY = H - 130 * k
     const footText = tag || (src ? `출처 · ${src}` : '')
+    const FT = T.footer
     if (footText) {
-      const f: Font = { weight: W8.medium, size: 26 * k }
+      const f: Font = fontFrom(FT)
       setFont(g, f)
       const maxW = IW - 90 * k
       const w = measure(g, footText)
       if (w > maxW) f.size = Math.max(18 * k, Math.floor((f.size * maxW) / w))
       setFont(g, f)
-      g.fillStyle = tag ? C.accent : C.dim
+      g.fillStyle = tag ? FT.accent : FT.color
       g.textAlign = 'left'
       g.fillText(footText, X, baseline(g, footY, f.size * 1.2))
     }
-    setFont(g, { weight: W8.medium, size: 24 * k })
-    g.fillStyle = C.dim
+    setFont(g, { ...fontFrom(FT), size: FT.size * (24 / 26), spacing: 0 })
+    g.fillStyle = FT.color
     g.textAlign = 'right'
     g.fillText(`${i + 1}/${n}`, X + IW, baseline(g, footY + 2 * k, 24 * k * 1.2))
     g.textAlign = 'left'
 
     let bottom = footY - 30 * k
     if (tag && src) {
-      const s: Block = { text: `출처 · ${src}`, font: { weight: W8.medium, size: 22 * k }, lineH: 22 * k * 1.2, color: C.dim, width: IW }
+      const S = T.source
+      const s: Block = { text: `출처 · ${src}`, font: fontFrom(S), lineH: S.size * S.leading, color: S.color, width: IW, align: S.align }
       const h = layout(g, s).height
       const sy = footY - 14 * k - h
       draw(g, s, X, sy)
@@ -353,17 +375,16 @@ async function renderOne(p: Panel, i: number, n: number, series: string): Promis
     if (body) {
       // 넘치면 32 → 28 → 25 로 줄인다 (플러그인과 같은 단계)
       const ps = paras(body)
-      for (const [size, line, gap] of [
-        [32, 50, 50],
-        [28, 44, 36],
-        [25, 39, 28],
-      ]) {
-        const blocks = ps.map((t): Block => ({ text: t, font: { weight: W8.regular, size: size * k, spacing: -0.5 * k }, lineH: line * k, color: C.ink, width: IW }))
-        const total = blocks.reduce((sum, b, j) => sum + layout(g, b).height + (j ? gap * k : 0), 0)
-        if (y + total <= bottom || size === 25) {
+      const S = T.body
+      const steps = eojBodySteps(S)
+      for (const [si, st] of steps.entries()) {
+        const blocks = ps.map((t): Block => ({ text: t, font: fontFrom(S, st.size), lineH: st.line, color: S.color, width: IW, align: S.align }))
+        const total = blocks.reduce((sum, b, j) => sum + layout(g, b).height + (j ? st.gap : 0), 0)
+        const last = si === steps.length - 1
+        if (y + total <= bottom || last) {
           if (y + total > bottom) overflow = true
           let by = y
-          for (const b of blocks) by += draw(g, b, X, by) + gap * k
+          for (const b of blocks) by += draw(g, b, X, by) + st.gap
           break
         }
       }
@@ -371,7 +392,7 @@ async function renderOne(p: Panel, i: number, n: number, series: string): Promis
   }
 
   const blob = await new Promise<Blob>((res, rej) => c.toBlob((x) => (x ? res(x) : rej(new Error('PNG를 만들지 못했어요.'))), 'image/png'))
-  return { panelId: p.id, blob, overflow }
+  return { panelId: p.id, blob, overflow, renderKey: renderKeyOf(p, i, n, ctx) }
 }
 
 /**
@@ -400,7 +421,10 @@ export const MINT_LAYOUT = {
  */
 export const MINT_TYPE = { title: 80, titleLine: 104, body: 48, bodyLine: 52, page: 36, gapPill: 16, gapBody: 32 }
 
-async function renderMint(p: Panel, i: number, n: number, series: string, label?: CoverLabel): Promise<RenderedCard> {
+async function renderMint(p: Panel, i: number, n: number, ctx: RenderCtx): Promise<RenderedCard> {
+  const series = ctx.series
+  const label = ctx.label
+  const TY = typoAll(ctx.design, ctx.ep, p)
   const L = MINT_LAYOUT
   const W = RENDER_W
   const H = RENDER_H
@@ -433,42 +457,48 @@ async function renderMint(p: Panel, i: number, n: number, series: string, label?
 
   // 맨 아래 줄: 해시태그(없으면 출처) · 쪽수
   const footText = cover ? '' : tag || (src ? `출처 · ${src}` : '')
+  const FT = TY.footer
+  // 쪽수는 하단 글자 크기에 맞춰 같은 비율로 (기본 26 → 36)
+  const pageFont: Font = { ...fontFrom(FT, FT.size * (MINT_TYPE.page / 26)), spacing: 0 }
   const pageW = (() => {
-    setFont(g, { weight: W8.medium, size: MINT_TYPE.page })
+    setFont(g, pageFont)
     return measure(g, `${String(i + 1).padStart(2, '0')}/${String(n).padStart(2, '0')}`)
   })()
-  g.fillStyle = L.dim
+  g.fillStyle = FT.color
   g.textAlign = 'right'
   g.fillText(`${String(i + 1).padStart(2, '0')}/${String(n).padStart(2, '0')}`, L.X + L.IW, baseline(g, L.footY, 30))
   g.textAlign = 'left'
   if (footText) {
-    const f: Font = { weight: W8.medium, size: 26 }
+    const f: Font = { ...fontFrom(FT), spacing: FT.tracking }
     setFont(g, f)
     const maxW = L.IW - pageW - 32
     const w = measure(g, footText)
     if (w > maxW) f.size = Math.max(18, Math.floor((f.size * maxW) / w))
     setFont(g, f)
-    g.fillStyle = tag ? MINT.deep : L.dim
+    g.fillStyle = tag ? FT.accent : FT.color
     g.fillText(footText, L.X, baseline(g, L.footY, 30))
   }
 
   let bottom = L.stackBottom
   if (!cover && tag && src) {
-    const sb: Block = { text: `출처 · ${src}`, font: { weight: W8.medium, size: 21 }, lineH: 28, color: L.dim, width: L.IW }
+    const S = TY.source
+    const sb: Block = { text: `출처 · ${src}`, font: fontFrom(S), lineH: S.size * S.leading, color: S.color, width: L.IW, align: S.align }
     const h = layout(g, sb).height
     draw(g, sb, L.X, bottom - h)
     bottom -= h + 14
   }
 
   const T = MINT_TYPE
+  const TT = TY.title
   const title: Block | undefined = head
-    ? { text: head, font: { weight: W8.heavy, size: T.title, spacing: -1.5 }, lineH: T.titleLine, color: MINT.deep, width: L.IW, accent: accentRange(head, p.direction, false), mark: MINT_MARK }
+    ? { text: head, font: fontFrom(TT), lineH: TT.size * TT.leading, color: TT.color, width: L.IW, accent: accentRange(head, p.direction, false), mark: TT.accent, align: TT.align }
     : undefined
   const titleH = title ? layout(g, title).height : 0
 
-  // 본문: 크기 고정. 글 묶음이 너무 높이 올라가면 넘침으로 알린다
+  // 본문(표지는 부제): 크기 고정. 글 묶음이 너무 높이 올라가면 넘침으로 알린다
+  const BT = cover ? TY.subtitle : TY.body
   const bodyB: Block | undefined = body
-    ? { text: body.replace(/\n\s*\n/g, '\n'), font: { weight: W8.regular, size: T.body, spacing: -0.5 }, lineH: T.bodyLine, color: MINT.deep, width: L.IW }
+    ? { text: body.replace(/\n\s*\n/g, '\n'), font: fontFrom(BT), lineH: BT.size * BT.leading, color: BT.color, width: L.IW, align: BT.align }
     : undefined
   const bodyH = bodyB ? layout(g, bodyB).height : 0
   if (bottom - bodyH - (bodyB && title ? T.gapBody : 0) - titleH - T.gapPill - 44 < L.stackTop) overflow = true
@@ -488,7 +518,7 @@ async function renderMint(p: Panel, i: number, n: number, series: string, label?
   if (cover && label) pill(g, label.text, 1, { x: L.X + sp.w + 12, y: y - 44 }, { bg: label.color, ink: MINT.ivory, minW: 0 })
 
   const blob = await new Promise<Blob>((res, rej) => c.toBlob((x) => (x ? res(x) : rej(new Error('PNG를 만들지 못했어요.'))), 'image/png'))
-  return { panelId: p.id, blob, overflow }
+  return { panelId: p.id, blob, overflow, renderKey: renderKeyOf(p, i, n, ctx) }
 }
 
 /** PNG로 바로 만들 수 있는 디자인 */
@@ -501,21 +531,16 @@ export interface CoverLabel {
   color: string
 }
 
-export async function renderCards(design: CardDesign, panels: Panel[], series: string, all: Panel[] = panels, label?: CoverLabel): Promise<RenderedCard[]> {
-  if (design !== 'mint') return renderEojjeoda(panels, series, all)
-  const text = panels.map((p) => [p.scene, p.narration, p.direction, p.dialogue, p.action].join(' ')).join(' ') + series + (label?.text ?? '') + '출처 · 0123456789/'
-  await loadFonts(text)
+/** 디자인에 맞게 장들을 PNG로. ctx: 템플릿·연재 이름·라벨·이 편 글자 디자인, all: 그 편의 전체 장 (쪽수·표지 판단용), panels: 그릴 장 */
+export async function renderCards(ctx: RenderCtx, panels: Panel[], all: Panel[] = panels): Promise<RenderedCard[]> {
+  const text = panels.map((p) => [p.scene, p.narration, p.direction, p.dialogue, p.action].join(' ')).join(' ') + ctx.series + (ctx.label?.text ?? '') + '출처 · 0123456789/'
+  await loadFonts(text, panels.flatMap((p) => Object.values(typoAll(ctx.design, ctx.ep, p))))
   const out: RenderedCard[] = []
-  for (const p of panels) out.push(await renderMint(p, all.findIndex((x) => x.id === p.id), all.length, series || '어쩌다 발견', label))
-  return out
-}
-
-/** 장들을 PNG로. all: 그 편의 전체 장 (쪽수·표지 판단용), panels: 그릴 장 */
-export async function renderEojjeoda(panels: Panel[], series: string, all: Panel[] = panels): Promise<RenderedCard[]> {
-  const text = panels.map((p) => [p.scene, p.narration, p.direction, p.dialogue, p.action].join(' ')).join(' ') + series + '출처 · 0123456789/'
-  await loadFonts(text)
-  const out: RenderedCard[] = []
-  for (const p of panels) out.push(await renderOne(p, all.findIndex((x) => x.id === p.id), all.length, series || '어쩌다 발견'))
+  const mint = ctx.design === 'mint'
+  for (const p of panels) {
+    const i = all.findIndex((x) => x.id === p.id)
+    out.push(mint ? await renderMint(p, i, all.length, ctx) : await renderOne(p, i, all.length, ctx))
+  }
   return out
 }
 
@@ -525,9 +550,11 @@ export async function renderEojjeoda(panels: Panel[], series: string, all: Panel
  */
 export async function applyRendered(episodeId: string, panels: Panel[], slides: Slide[], rendered: RenderedCard[]) {
   const assetOf = new Map<string, string>()
+  const keyOf = new Map<string, string>()
   for (const r of rendered) {
     const a = await putAsset(new File([r.blob], `card-${panels.findIndex((p) => p.id === r.panelId) + 1}.png`, { type: 'image/png' }), 'slide')
     assetOf.set(r.panelId, a.id)
+    keyOf.set(r.panelId, r.renderKey)
   }
   for (const p of panels) if (p.assetIsFinal && p.assetId && !assetOf.has(p.id)) assetOf.set(p.id, p.assetId)
   // 슬라이드를 지금 장 순서·장 수에 맞춘다: 장마다 한 장 (대체텍스트는 그 장의 기존 슬라이드에서 이어받음).
@@ -535,11 +562,15 @@ export async function applyRendered(episodeId: string, panels: Panel[], slides: 
   const live = new Set(panels.map((p) => p.id))
   const byPanel = new Map<string, Slide>()
   for (const s of slides) if (s.panelIds.length === 1 && live.has(s.panelIds[0]) && !byPanel.has(s.panelIds[0])) byPanel.set(s.panelIds[0], s)
+  // 대체텍스트: 예전 슬라이드에서 이어받되, 장 글이 바뀌었으면 자동으로 쓴 것은 지금 글로 새로 쓴다 (직접 고친 것은 그대로 두고 경고)
   const next: Slide[] = panels.map((p, i) => {
-    const s = byPanel.get(p.id)
+    const s = byPanel.get(p.id) ?? newSlide(episodeId, i + 1, 'content', [p.id])
     const id = assetOf.get(p.id)
-    if (!s) return newSlide(episodeId, i + 1, 'content', [p.id], id)
-    return id ? { ...s, order: i + 1, assetId: id, isFinalImage: true } : { ...s, order: i + 1 }
+    const alt = nextAlt(s, p, i, panels.length)
+    const base = { ...s, ...alt, order: i + 1 }
+    if (!id) return base
+    // 피그마 완성본(장에 붙은 글자 포함 이미지)은 사이트가 그린 게 아니라 지문을 남기지 않는다
+    return { ...base, assetId: id, isFinalImage: true, renderKey: keyOf.get(p.id) }
   })
   const kept = new Set(next.map((s) => s.assetId).filter(Boolean))
   const old = slides.map((s) => s.assetId).filter((x): x is string => !!x && !kept.has(x))
