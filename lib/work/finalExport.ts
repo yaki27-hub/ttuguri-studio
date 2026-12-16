@@ -10,6 +10,7 @@ import { cardSyncRows, designOfEp, renderCtxOf } from './cardSync'
 import { ORIGIN_LABEL, assertExportable, exportName, imageOrigin, isAnimalNews } from './approval'
 import { finalCaption } from './zip'
 import { rightsFromLabel } from './plan'
+import { toonOf, toonStates } from './toonRender'
 import type { CharacterSettings } from './types'
 
 export type ImageFormat = 'png' | 'jpg'
@@ -18,7 +19,13 @@ export type ImageFormat = 'png' | 'jpg'
 export function reviewInput(b: Bundle, settings: CharacterSettings) {
   const card = b.episode.contentType === 'cardnews'
   const panels = [...b.panels].sort((a, z) => a.order - z.order)
-  const images = card && canRender(designOfEp(b.episode, settings)) ? cardSyncRows(panels, b.slides, renderCtxOf(b.episode, settings)).map((r) => r.image) : undefined
+  // 인스타툰은 사이트 템플릿으로 만든 슬라이드일 때만 낡은 PNG를 검사한다 (직접 고른 이미지는 건너뜀)
+  const toonMade = !card && b.slides.some((s) => s.renderKey?.startsWith('t'))
+  const images = card && canRender(designOfEp(b.episode, settings))
+    ? cardSyncRows(panels, b.slides, renderCtxOf(b.episode, settings)).map((r) => r.image)
+    : toonMade
+      ? toonStates(panels, b.slides, toonOf(b.episode))
+      : undefined
   return { ep: b.episode, panels, slides: [...b.slides].sort((a, z) => a.order - z.order), pub: b.publication, images }
 }
 
