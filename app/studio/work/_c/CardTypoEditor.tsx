@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { patchPanelMeta } from '@/lib/work/repo'
 import { saver } from '@/lib/work/saver'
-import { cardSettings } from '@/lib/work/cards'
-import { designOf } from '@/lib/work/cardDesign'
+import { isAnimal } from '@/lib/work/cardDesign'
+import { designOfEp } from '@/lib/work/cardSync'
 import { canRender } from '@/lib/work/cardRender'
 import { CARD_FONTS, TYPO_SLOT_LABEL, fontOf, typoDefaults, typoFor, type CardTypo, type TypoAlign, type TypoPatch, type TypoSlot } from '@/lib/work/cardTypo'
 import type { Panel } from '@/lib/work/types'
@@ -27,9 +27,10 @@ function hexOf(c: string) {
 export default function CardTypoEditor({ p, i }: { p: Panel; i: number }) {
   const ws = useWS()
   const { ep } = ws
-  const design = designOf(cardSettings(ws.settings))
+  const design = designOfEp(ep, ws.settings)
+  const free = isAnimal(design)
   const cover = i === 0
-  const slots: TypoSlot[] = cover ? ['title', 'subtitle'] : ['title', 'body', 'source', 'footer']
+  const slots: TypoSlot[] = cover ? (free ? ['title', 'subtitle', 'source'] : ['title', 'subtitle']) : ['title', 'body', 'source', 'footer']
   const [slot, setSlot] = useState<TypoSlot>('title')
   const [scope, setScope] = useState<'panel' | 'episode'>('panel')
   const cur = slots.includes(slot) ? slot : slots[0]
@@ -77,7 +78,7 @@ export default function CardTypoEditor({ p, i }: { p: Panel; i: number }) {
     }
   }
 
-  const num = (k: 'size' | 'tracking' | 'leading', v: string) => {
+  const num = (k: 'size' | 'tracking' | 'leading' | 'x' | 'y' | 'w' | 'maxLines', v: string) => {
     const n = parseFloat(v)
     patch({ [k]: Number.isFinite(n) ? n : undefined })
   }
@@ -160,6 +161,26 @@ export default function CardTypoEditor({ p, i }: { p: Panel; i: number }) {
           </select>
         </label>
       </div>
+      {free && cur !== 'footer' && (
+        <div className="typo-grid">
+          <label>
+            X (왼쪽)
+            <input type="number" min={0} max={1080} step={2} placeholder="자동" value={own.x ?? ''} onChange={(e) => num('x', e.target.value)} />
+          </label>
+          <label>
+            Y (위)
+            <input type="number" min={0} max={1920} step={2} placeholder="자동" value={own.y ?? ''} onChange={(e) => num('y', e.target.value)} />
+          </label>
+          <label>
+            폭
+            <input type="number" min={120} max={1080} step={2} placeholder="자동" value={own.w ?? ''} onChange={(e) => num('w', e.target.value)} />
+          </label>
+          <label>
+            최대 줄 수
+            <input type="number" min={1} max={12} step={1} value={shown.maxLines ?? ''} onChange={(e) => num('maxLines', e.target.value)} />
+          </label>
+        </div>
+      )}
       <div className="row-inline">
         <button type="button" className="btn ghost small" disabled={!changedHere} onClick={() => reset(false)}>
           {TYPO_SLOT_LABEL[cur]} 기본값으로
@@ -168,7 +189,7 @@ export default function CardTypoEditor({ p, i }: { p: Panel; i: number }) {
           {scope === 'panel' ? '이 장' : '이 편'} 전부 기본값으로
         </button>
       </div>
-      <p className="hint">줄바꿈은 글 칸에서 Enter로 직접 넣어요. 글자 디자인을 바꿔도 그림은 다시 만들지 않고, 완성본 PNG만 ‘다시 필요’가 돼요.</p>
+      <p className="hint">줄바꿈은 글 칸에서 Enter로 직접 넣어요. 글자 디자인을 바꿔도 그림은 다시 만들지 않고, 완성본 PNG만 ‘다시 필요’가 돼요.{free && ' 위치를 비우면 템플릿이 사진 아래에 자동으로 쌓아요. 줄 수를 넘으면 최소 크기까지만 줄이고 미리보기에 경고가 떠요.'}</p>
     </details>
   )
 }

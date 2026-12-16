@@ -29,6 +29,12 @@ export interface TextStyle {
   /** 강조색: 제목의 강조 부분(민트는 형광펜 띠, 어두운 판은 글자색), 하단은 해시태그 색 */
   accent: string
   align: TypoAlign
+  /** 위치·폭·줄 수 (동물 템플릿만 · 1080 기준 px). 없으면 템플릿이 자동으로 쌓는다 */
+  x?: number
+  y?: number
+  w?: number
+  /** 이 줄 수를 넘으면 최소 크기까지 줄이고, 그래도 넘치면 경고 */
+  maxLines?: number
 }
 
 export type TypoPatch = Partial<TextStyle>
@@ -86,7 +92,12 @@ const MINT_MARK = 'rgba(131,184,168,0.6)'
 /** 어두운 판 원본 좌표는 864 기준 → 1080 기준으로 1.25배 */
 const K = 1080 / 864
 
-const DEFAULTS: Record<'mint' | 'eojjeoda', Record<TypoSlot, TextStyle>> = {
+/** 동물 템플릿 색 (명세 5.3 tokens) */
+export const ANIMAL = { bg: '#222B29', fg: '#FFFFFF', accent: '#9DD5B6', dim: '#D2DED9', body: '#E8EFEC' } as const
+
+export type TypoKey = 'mint' | 'eojjeoda' | 'animal' | 'animal_reel'
+
+const DEFAULTS: Record<TypoKey, Record<TypoSlot, TextStyle>> = {
   mint: {
     title: { font: 'pretendard', size: 80, weight: 800, tracking: -1.5, leading: 104 / 80, color: MINT_DEEP, accent: MINT_MARK, align: 'left' },
     subtitle: { font: 'pretendard', size: 48, weight: 400, tracking: -0.5, leading: 52 / 48, color: MINT_DEEP, accent: MINT_DEEP, align: 'left' },
@@ -101,10 +112,34 @@ const DEFAULTS: Record<'mint' | 'eojjeoda', Record<TypoSlot, TextStyle>> = {
     source: { font: 'pretendard', size: 22 * K, weight: 500, tracking: 0, leading: 1.2, color: '#7A7A7A', accent: '#7A7A7A', align: 'left' },
     footer: { font: 'pretendard', size: 26 * K, weight: 500, tracking: 0, leading: 1.2, color: '#7A7A7A', accent: '#00EEFF', align: 'left' },
   },
+  // 동물 미니 카드뉴스 4:5 (1080×1350). 표지 제목은 크기를 안 바꾸면 74·2줄 (animalTitle)
+  animal: {
+    title: { font: 'pretendard', size: 60, weight: 800, tracking: -1, leading: 1.2, color: ANIMAL.fg, accent: ANIMAL.accent, align: 'left', maxLines: 3 },
+    subtitle: { font: 'pretendard', size: 36, weight: 500, tracking: -0.5, leading: 1.35, color: ANIMAL.dim, accent: ANIMAL.accent, align: 'left', maxLines: 2 },
+    body: { font: 'pretendard', size: 38, weight: 400, tracking: -0.5, leading: 1.45, color: ANIMAL.body, accent: ANIMAL.accent, align: 'left', maxLines: 8 },
+    source: { font: 'pretendard', size: 26, weight: 500, tracking: 0, leading: 1.3, color: ANIMAL.dim, accent: ANIMAL.accent, align: 'left', maxLines: 2 },
+    footer: { font: 'pretendard', size: 26, weight: 600, tracking: 0, leading: 1.2, color: ANIMAL.accent, accent: ANIMAL.accent, align: 'left' },
+  },
+  // 동물 사진 릴스 9:16 (1080×1920). 아래 420px·오른쪽 140px은 인스타 화면 요소 자리라 비운다
+  animal_reel: {
+    title: { font: 'pretendard', size: 84, weight: 800, tracking: -1.5, leading: 1.18, color: ANIMAL.fg, accent: ANIMAL.accent, align: 'left', maxLines: 3 },
+    subtitle: { font: 'pretendard', size: 42, weight: 500, tracking: -0.5, leading: 1.35, color: ANIMAL.body, accent: ANIMAL.accent, align: 'left', maxLines: 3 },
+    body: { font: 'pretendard', size: 42, weight: 500, tracking: -0.5, leading: 1.35, color: ANIMAL.body, accent: ANIMAL.accent, align: 'left', maxLines: 4 },
+    source: { font: 'pretendard', size: 28, weight: 500, tracking: 0, leading: 1.3, color: ANIMAL.dim, accent: ANIMAL.accent, align: 'left', maxLines: 2 },
+    footer: { font: 'pretendard', size: 28, weight: 600, tracking: 0, leading: 1.2, color: ANIMAL.accent, accent: ANIMAL.accent, align: 'left' },
+  },
 }
 
-/** PNG·미리보기를 사이트에서 그리는 템플릿 (나머지는 피그마 플러그인이 그린다) */
-export const typoDesign = (d: CardDesign): 'mint' | 'eojjeoda' => (d === 'mint' ? 'mint' : 'eojjeoda')
+/** 동물 미니 카드뉴스 표지 제목: 크기·줄 수를 안 바꿨으면 74px · 2줄 (명세 5.3 headline) */
+export function animalTitle(s: ResolvedStyle, cover: boolean): { size: number; maxLines: number } {
+  return {
+    size: cover && !s.changed.includes('size') ? 74 : s.size,
+    maxLines: cover && !s.changed.includes('maxLines') ? 2 : s.maxLines ?? 3,
+  }
+}
+
+/** PNG·미리보기를 사이트에서 그리는 템플릿 (나머지는 피그마 플러그인이 그린다 — 글자 기본값은 어두운 판) */
+export const typoDesign = (d: CardDesign): TypoKey => (d === 'mint' || d === 'animal' || d === 'animal_reel' ? d : 'eojjeoda')
 
 export function typoDefaults(d: CardDesign, slot: TypoSlot): TextStyle {
   return DEFAULTS[typoDesign(d)][slot]

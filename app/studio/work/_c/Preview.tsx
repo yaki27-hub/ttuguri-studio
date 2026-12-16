@@ -4,8 +4,9 @@ import { categoryOf, type CardCategoryInfo } from '@/lib/work/cardCategory'
 import { FORMAT_LABEL } from '@/lib/work/format'
 import { dialogueLines } from '@/lib/work/prompts'
 import { cardName, cardSettings, cardStyleOf, overLimits } from '@/lib/work/cards'
-import { brandOf, designOf } from '@/lib/work/cardDesign'
-import { altState, renderCtxOf, slideImageState } from '@/lib/work/cardSync'
+import { brandOf, isAnimal } from '@/lib/work/cardDesign'
+import { altState, designOfEp, renderCtxOf, slideImageState } from '@/lib/work/cardSync'
+import { CanvasCard } from './CanvasCard'
 import { cssVars, eojBodySteps, eojCoverTitleLeading, eojCoverTitleSize, loadTypoFonts, typoAll } from '@/lib/work/cardTypo'
 import type { CardDesign, Episode, Panel } from '@/lib/work/types'
 import { useEffect } from 'react'
@@ -16,7 +17,8 @@ import { useWS } from './Workspace'
 export default function Preview() {
   const { ep, b, story, settings } = useWS()
   const cn = cardSettings(settings)
-  const design = designOf(cn)
+  const design = designOfEp(ep, settings)
+  const animal = isAnimal(design)
   const eoj = design === 'eojjeoda'
   const mint = design === 'mint'
   const card = ep.contentType === 'cardnews'
@@ -26,7 +28,7 @@ export default function Preview() {
   useCardFonts(card && (mint || eoj) ? ep : undefined, b.panels, design)
   /** 사이트가 그리는 템플릿이면 그 장을 실시간 합성으로 */
   const live = (p: Panel, i: number) =>
-    mint ? <MintCard p={p} i={i} n={b.panels.length} series={series} cat={cat} ep={ep} design={design} /> : eoj ? <EojCard p={p} i={i} n={b.panels.length} series={series} ep={ep} design={design} /> : null
+    animal ? <CanvasCard ctx={ctx} p={p} all={b.panels} alt={`${i + 1}장 미리보기`} /> : mint ? <MintCard p={p} i={i} n={b.panels.length} series={series} cat={cat} ep={ep} design={design} /> : eoj ? <EojCard p={p} i={i} n={b.panels.length} series={series} ep={ep} design={design} /> : null
   if (b.slides.length)
     return (
       <div className="preview">
@@ -78,7 +80,7 @@ export default function Preview() {
             {b.panels.map((p, i) => (
               <li key={p.id} className={i === 0 ? 'cover' : ''}>
                 {/* 글자 포함 최종 이미지(피그마 완성본)는 그대로 보여 주고, 앱 글자를 겹쳐 그리지 않는다 */}
-                {(mint || eoj) && !(p.assetId && p.assetIsFinal) ? (
+                {(mint || eoj || animal) && !(p.assetId && p.assetIsFinal) ? (
                   live(p, i)
                 ) : (
                   <div className={`pv-card ${p.assetId && p.assetIsFinal ? 'final' : ''}`}>

@@ -2,9 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { applyPanelDraft, createEpisode, getEpisode, newPublication, savePublication } from '@/lib/work/repo'
+import { getEpisode } from '@/lib/work/repo'
 import { inboxMemo, parseInbox, type InboxBlock, type InboxDoc } from '@/lib/work/inboxParse'
-import { makeCandidates } from '@/lib/work/cardTitles'
+import { inboxToPlan } from '@/lib/work/plan'
+import { createFromPlan, findExisting } from '@/lib/work/draftCreate'
+import { TemplatePick, type TemplateChoice } from './TemplatePick'
+import { PlanImport } from './PlanImport'
+import { BatchRows } from './BatchRows'
+import { useBatch } from './useBatch'
 import { fmtDateTime } from '@/lib/work/format'
 import { Notice } from '../work/_c/ui'
 import { inboxGet, inboxList, inboxMarkMade } from './actions'
@@ -66,6 +71,7 @@ export default function InboxClient({ ready }: { ready: boolean }) {
   const [dup, setDup] = useState('')
   const [hideDone, setHideDone] = useState(true)
   const [sel, setSel] = useState<string>()
+  const [picked, setPicked] = useState<Set<string>>(new Set())
 
   const load = useCallback(async () => {
     if (!ready) return
@@ -105,10 +111,13 @@ export default function InboxClient({ ready }: { ready: boolean }) {
 
   if (!ready)
     return (
-      <section className="card">
-        <h1>소재 수집함</h1>
-        <Notice kind="warn">노션 연결(NOTION_TOKEN)이 없어 수집함을 불러올 수 없어요.</Notice>
-      </section>
+      <>
+        <section className="card">
+          <h1>소재 수집함</h1>
+          <Notice kind="warn">노션 연결(NOTION_TOKEN)이 없어 노션 수집함을 불러올 수 없어요. 기획 JSON 가져오기는 쓸 수 있어요.</Notice>
+        </section>
+        <PlanImport />
+      </>
     )
 
   return (
@@ -132,6 +141,8 @@ export default function InboxClient({ ready }: { ready: boolean }) {
         </Notice>
       )}
 
+      <PlanImport />
+
       <div className="filters inbox-filters">
         <input type="search" aria-label="제목·동물·출처·메모 검색" placeholder="제목·동물·출처·메모 검색" value={q} onChange={(e) => setQ(e.target.value)} />
         <Pick label="발행 상태" value={st} options={STATUSES} onChange={setSt} />
@@ -150,9 +161,26 @@ export default function InboxClient({ ready }: { ready: boolean }) {
             <span className="muted small">{items ? `${list.length}/${items.length}개` : err ? '목록 없음' : '불러오는 중…'}</span>
           </div>
           {items && list.length === 0 && <p className="muted small">조건에 맞는 소재가 없어요.</p>}
+          {items && list.length > 0 && (
+            <label className="check small">
+              <input
+                type="checkbox"
+                checked={list.every((x) => picked.has(x.id))}
+                onChange={(e) => setPicked(e.target.checked ? new Set([...picked, ...list.map((x) => x.id)]) : new Set([...picked].filter((id) => !list.some((x) => x.id === id))))}
+              />{' '}
+              보이는 소재 모두 선택 (일괄 초안)
+            </label>
+          )}
           <ol className="inbox-rows">
             {list.map((x) => (
-              <li key={x.id}>
+              <li key={x.id} className="inbox-li">
+                <input
+                  type="checkbox"
+                  className="inbox-pick"
+                  aria-label={`${x.title} 일괄 초안에 넣기`}
+                  checked={picked.has(x.id)}
+                  onChange={(e) => setPicked((s) => (e.target.checked ? new Set(s).add(x.id) : new Set([...s].filter((i) => i !== x.id))))}
+                />
                 <button type="button" className={`inbox-row ${x.id === sel ? 'on' : ''}`} onClick={() => setSel(x.id)} aria-pressed={x.id === sel}>
                   <span className="inbox-title">{x.title}</span>
                   <span className="inbox-sub small muted">
@@ -172,6 +200,7 @@ export default function InboxClient({ ready }: { ready: boolean }) {
         </section>
         {current && <Detail key={current.id} item={current} onClose={() => setSel(undefined)} onChanged={load} />}
       </div>
+      {picked.size > 0 && items && <InboxBatch items={items.filter((x) => picked.has(x.id))} onDone={load} onClear={() => setPicked(new Set())} />}
     </>
   )
 }
@@ -195,6 +224,9 @@ function Detail({ item, onClose, onChanged }: { item: Item; onClose: () => void;
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [local, setLocal] = useState<'yes' | 'no' | 'none'>('none')
+  /** 이 브라우저에 같은 소재로 만든 편 (스튜디오 편 ID가 없거나 달라도 노션 페이지·원문 주소로 찾는다) */
+  const [localId, setLocalId] = useState<string>()
+  const [tpl, setTpl] = useState<TemplateChoice>('animal')
 
   useEffect(() => {
     let alive = true
@@ -203,46 +235,40 @@ function Detail({ item, onClose, onChanged }: { item: Item; onClose: () => void;
       if ('error' in r && r.error) setErr(r.error)
       else setDoc(parseInbox((r as { blocks: InboxBlock[] }).blocks))
     })
-    if (item.studioId) getEpisode(item.studioId).then((e) => alive && setLocal(e ? 'yes' : 'no'), () => alive && setLocal('no'))
+    ;(async () => {
+      const byId = item.studioId ? await getEpisode(item.studioId).catch(() => undefined) : undefined
+      const found = byId ?? (await findExisting(inboxToPlan(item, { meta: [], slides: [], caption: '', hashtags: [], designNotes: [] }, '')))
+      if (!alive) return
+      setLocalId(found?.id)
+      setLocal(found ? 'yes' : item.studioId ? 'no' : 'none')
+    })()
     return () => {
       alive = false
     }
-  }, [item.id, item.studioId])
+  }, [item])
 
   async function make() {
     if (!doc) return
-    if (local === 'yes' && !confirm('이 소재로 만든 편이 이 브라우저에 이미 있어요. 그래도 새로 하나 더 만들까요?')) return
+    const force = local === 'yes'
+    if (force && !confirm('이 소재로 만든 편이 이 브라우저에 이미 있어요. 복제본을 하나 더 만들까요?')) return
     setBusy(true)
     setErr('')
     try {
-      const slides = doc.slides
-      const hook = slides[0]?.item.scene.trim()
-      const links = [
-        item.link && { id: crypto.randomUUID(), url: item.link, note: '수집함 링크' },
-        item.instagram && { id: crypto.randomUUID(), url: item.instagram, note: '인스타그램 게시물 (1차 출처 아님 — 원래 기사 확인)' },
-        item.photo && { id: crypto.randomUUID(), url: item.photo, note: `원본 사진 · 사진 이용권: ${item.rights || '확인 전'}` },
-        { id: crypto.randomUUID(), url: item.url, note: '노션 수집함 페이지' },
-      ].filter((x): x is { id: string; url: string; note: string } => !!x)
-      const ep = await createEpisode(inboxMemo({ ...item, rights: item.rights, notionUrl: item.url }, doc), {
-        contentType: 'cardnews',
-        title: item.title.slice(0, 60),
-        titleIsAuto: false,
-        stage: slides.length ? 'panels' : 'source',
-        links,
-        notes: doc.designNotes.length ? `디자인 메모 (수집함)\n${doc.designNotes.map((d) => `- ${d}`).join('\n')}` : '',
-        ...(slides.length ? { cardCount: slides.length } : {}),
-        ...(hook ? { hookText: hook.replace(/\n/g, ' '), titleCandidates: makeCandidates([hook], 'idea') } : {}),
-        inboxPageId: item.id,
-        photoRights: item.rights || '확인 전',
-      })
+      const plan = inboxToPlan(item, doc, inboxMemo({ ...item, rights: item.rights, notionUrl: item.url }, doc))
       // 장 문구는 페이지에 적힌 그대로 (AI 없이)
-      if (slides.length) await applyPanelDraft(ep.id, slides.map((s) => s.item), 'replace', '노션 수집함에서 가져오기', 0)
-      if (doc.caption || doc.hashtags.length) await savePublication({ ...newPublication(ep.id, 0), caption: doc.caption, hashtags: doc.hashtags, includeHashtags: true })
+      const r = await createFromPlan(plan, { design: tpl === 'settings' ? null : tpl, force, operation: '노션 수집함에서 가져오기' })
+      if (r.status === 'duplicate') {
+        setLocalId(r.episode.id)
+        setLocal('yes')
+        setBusy(false)
+        return
+      }
+      const ep = r.episode
       // 노션: 스튜디오 편 ID + (수집됨·선정이면) 제작 중. 실패해도 편은 이미 만들어졌으니 알리기만
-      const r = await inboxMarkMade(item.id, ep.id)
-      if ('error' in r && r.error) sessionStorage.setItem('work-flash', `편은 만들었지만 노션 수집함 상태를 바꾸지 못했어요: ${r.error}`)
+      const m = await inboxMarkMade(item.id, ep.id)
+      if ('error' in m && m.error) sessionStorage.setItem('work-flash', `편은 만들었지만 노션 수집함 상태를 바꾸지 못했어요: ${m.error}`)
       onChanged()
-      router.push(`/studio/work/${ep.id}${slides.length ? '?stage=panels' : ''}`)
+      router.push(`/studio/work/${ep.id}${doc.slides.length ? '?stage=panels' : ''}`)
     } catch (e) {
       setErr(`만들지 못했어요: ${(e as Error).message}`)
       setBusy(false)
@@ -334,18 +360,70 @@ function Detail({ item, onClose, onChanged }: { item: Item; onClose: () => void;
           {local === 'yes' && (
             <Notice kind="ok">
               이 소재로 만든 편이 이 브라우저에 있어요.{' '}
-              <a className="link" href={`/studio/work/${item.studioId}`}>
+              <a className="link" href={`/studio/work/${localId ?? item.studioId}`}>
                 편 열기
               </a>
             </Notice>
           )}
           {local === 'no' && <Notice kind="info">이 소재는 다른 PC나 브라우저에서 이미 만든 적이 있어요(편 ID {item.studioId.slice(0, 8)}…). 작업 중인 편은 만든 브라우저에만 저장돼요.</Notice>}
+          <TemplatePick value={tpl} onChange={setTpl} count={doc.slides.length} />
           <button type="button" className="btn primary block" disabled={busy} onClick={make}>
-            {busy ? '만드는 중…' : local === 'yes' ? '새로 하나 더 만들기' : `카드뉴스로 만들기${doc.slides.length ? ` (${doc.slides.length}장)` : ''}`}
+            {busy ? '만드는 중…' : local === 'yes' ? '복제본 하나 더 만들기' : `카드뉴스로 만들기${doc.slides.length ? ` (${doc.slides.length}장)` : ''}`}
           </button>
           <p className="hint">만든 편(장 구성·그림·PNG)은 이 PC 브라우저에 저장돼요. 노션에는 ‘스튜디오 편 ID’와 ‘제작 중’ 상태만 남겨요.</p>
         </>
       )}
+    </section>
+  )
+}
+
+/**
+ * 일괄 초안: 고른 수집함 소재를 하나씩 편으로 (명세 4.4). AI·이미지 생성 없음 — 페이지에 적힌 글만 옮긴다.
+ * 이미 만든 소재는 건너뛰고(복제 없음), 실패한 것만 다시 할 수 있다. 노션 표시는 편을 만든 뒤에만.
+ */
+function InboxBatch({ items, onDone, onClear }: { items: Item[]; onDone: () => void; onClear: () => void }) {
+  const [tpl, setTpl] = useState<TemplateChoice>('animal')
+  const b = useBatch()
+  const warn = items.filter((x) => x.rights === '확인 전' || x.rights === '사용 불가').length
+  const unfact = items.filter((x) => !x.fact).length
+  const published = items.filter((x) => x.dup === '이미 발행' || x.status === '발행 완료').length
+
+  async function go(only?: Set<string>) {
+    await b.run(
+      items.map((x) => ({ key: x.id, label: x.title })),
+      async (id) => {
+        const item = items.find((x) => x.id === id)!
+        const r = await inboxGet(id)
+        if ('error' in r && r.error) throw new Error(`노션 페이지를 읽지 못했어요: ${r.error}`)
+        const doc = parseInbox((r as { blocks: InboxBlock[] }).blocks)
+        const plan = inboxToPlan(item, doc, inboxMemo({ ...item, notionUrl: item.url }, doc))
+        const c = await createFromPlan(plan, { design: tpl === 'settings' ? null : tpl, operation: '노션 수집함 일괄 초안' })
+        if (c.status === 'duplicate') return { state: 'dup', episodeId: c.episode.id, note: '이 브라우저에 같은 소재 편이 있어 건너뛰었어요.' }
+        const m = await inboxMarkMade(id, c.episode.id)
+        return { state: 'done', episodeId: c.episode.id, note: 'error' in m && m.error ? `편은 만들었지만 노션 표시는 실패: ${m.error}` : doc.slides.length ? `${doc.slides.length}장` : '장 구성 없음 (원문 메모만)' }
+      },
+      only,
+    )
+    onDone()
+  }
+
+  return (
+    <section className="card inbox-batch" aria-label="일괄 초안">
+      <div className="card-head">
+        <h2>일괄 초안 · {items.length}개 선택</h2>
+        <button type="button" className="btn ghost small" disabled={b.running} onClick={onClear}>
+          선택 해제
+        </button>
+      </div>
+      <p className="small">
+        {[warn && `사진 권리 확인 전·사용 불가 ${warn}개`, unfact && `팩트체크 전 ${unfact}개`, published && `이미 발행 ${published}개`].filter(Boolean).join(' · ') || '확인할 상태 없음'} · 예상 AI 요청 <b>0회</b>
+      </p>
+      {(warn > 0 || unfact > 0) && <p className="hint">초안은 만들 수 있지만, 권리·사실 확인 전에는 게시용 최종 출력이 막혀요.</p>}
+      <TemplatePick value={tpl} onChange={setTpl} />
+      <button type="button" className="btn primary" disabled={b.running} onClick={() => go()}>
+        {b.running ? '만드는 중…' : `${items.length}개 초안 만들기`}
+      </button>
+      <BatchRows {...b} onRetry={() => go(new Set(b.rows.filter((r) => r.state === 'fail').map((r) => r.key)))} onCancel={b.cancel} />
     </section>
   )
 }

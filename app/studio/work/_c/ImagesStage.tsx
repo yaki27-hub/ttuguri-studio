@@ -5,9 +5,9 @@ import { useRef, useState } from 'react'
 import { deleteAssetIfUnused, getEpisode, patchEpisode, patchPanelMeta, putAsset, setStatus, imageMemoOf } from '@/lib/work/repo'
 import { dialogueLines, sceneDescription } from '@/lib/work/prompts'
 import { cardName, cardSettings } from '@/lib/work/cards'
-import { brandOf, cardRefIds, coverOnlyImage, designOf } from '@/lib/work/cardDesign'
+import { CARD_DESIGN_LABEL, brandOf, cardRefIds, coverOnlyImage, designOf, isAnimal } from '@/lib/work/cardDesign'
 import { applyRendered, canRender, renderCards } from '@/lib/work/cardRender'
-import { cardSyncRows, renderCtxOf } from '@/lib/work/cardSync'
+import { cardSyncRows, designOfEp, renderCtxOf } from '@/lib/work/cardSync'
 import { cardGenPrompt, cutGenPrompt, higgsfieldPrompt } from '@/lib/work/imagegen'
 import { SHOTS, SHOT_HINT, SHOT_LABEL, shotPlan } from '@/lib/work/shots'
 import type { Shot } from '@/lib/work/types'
@@ -46,7 +46,7 @@ export default function ImagesStage() {
           !ws.settings.referenceAssetIds.length && <Notice kind="warn">캐릭터 레퍼런스가 아직 등록 전이에요. 설정에서 등록하면 Gemini가 그 얼굴·그림체를 따라 그려요(최대 4장 사용).</Notice>
         )}
         {!confirmed && <Notice>콘티 확정 전이에요. 첨부는 가능하지만 확정 후 작업을 권해요.</Notice>}
-        {ep.contentType === 'cardnews' && canRender(designOf(cardSettings(ws.settings))) && <RenderBox />}
+        {ep.contentType === 'cardnews' && canRender(designOfEp(ep, ws.settings)) && <RenderBox />}
         {ep.contentType !== 'cardnews' && ws.imageReady && <BatchGen />}
         <FigmaBox />
         {['confirmed_panels'].includes(ep.status) && (
@@ -200,7 +200,7 @@ function ImageCard({ p, i, onBig }: { p: Panel; i: number; onBig: (id: string) =
   const card = ws.ep.contentType === 'cardnews'
   const count = ws.b.panels.length
   /** '어쩌다 발견' 디자인의 본문 장: 그림 없이 글만 올라간다 */
-  const noArt = card && i > 0 && coverOnlyImage(cardSettings(ws.settings))
+  const noArt = card && i > 0 && !ws.ep.cardDesign && coverOnlyImage(cardSettings(ws.settings))
   const [gen, setGen] = useState(false)
   // 카드뉴스는 뚜구리 캐릭터 레퍼런스 대신 카드뉴스 그림체 참고 이미지를 쓴다
   // 민트 디자인의 선비 장(표지·인사이트·마지막)은 선비 레퍼런스를 앞에 붙인다
@@ -351,7 +351,7 @@ function RenderBox() {
   const [msg, setMsg] = useState('')
   const [warn, setWarn] = useState(false)
   const todo = b.panels.filter((p) => !(p.assetIsFinal && p.assetId))
-  const mint = designOf(cardSettings(ws.settings)) === 'mint'
+  const mint = designOfEp(ep, ws.settings) === 'mint' || isAnimal(designOfEp(ep, ws.settings))
   const noArt = mint ? b.panels.filter((p) => !p.assetId).length : b.panels.length > 0 && !b.panels[0].assetId ? 1 : 0
   const ctx = renderCtxOf(ep, ws.settings)
   const rows = cardSyncRows(b.panels, b.slides, ctx)
@@ -367,9 +367,10 @@ function RenderBox() {
       const out = await renderCards(ctx, list, b.panels)
       const n = await ws.act(() => applyRendered(ep.id, b.panels, b.slides, out))
       const over = out.filter((r) => r.overflow).map((r) => cardName(b.panels.findIndex((p) => p.id === r.panelId), b.panels.length))
-      setWarn(over.length > 0)
+      const notes = out.flatMap((r) => (r.notes ?? []).map((x) => `${cardName(b.panels.findIndex((p) => p.id === r.panelId), b.panels.length)}: ${x}`))
+      setWarn(over.length > 0 || notes.length > 0)
       if (n !== undefined)
-        setMsg(`${out.length}장을 PNG로 만들어 게시 슬라이드 ${n}장에 붙였어요. 대체텍스트도 지금 글 기준으로 맞췄어요(직접 고친 것은 그대로).${over.length ? ` 본문이 넘치는 장: ${over.join(', ')} — 글을 줄이고 다시 만들어 주세요.` : ''} 그림은 다시 만들지 않아요.`)
+        setMsg(`${out.length}장을 PNG로 만들어 게시 슬라이드 ${n}장에 붙였어요. 대체텍스트도 지금 글 기준으로 맞췄어요(직접 고친 것은 그대로).${over.length ? ` 본문이 넘치는 장: ${over.join(', ')} — 글을 줄이고 다시 만들어 주세요.` : ''}${notes.length ? ` 확인할 것: ${notes.join(' / ')}` : ''} 그림은 다시 만들지 않아요.`)
     } catch (e) {
       setMsg(`만들지 못했어요: ${(e as Error).message}`)
     } finally {
@@ -467,6 +468,7 @@ function FigmaBox() {
       <summary>
         <b>피그마로 보내기</b> <span className="muted small">이미지 {withImage}/{b.panels.length}장 · 글자는 고칠 수 있는 레이어로</span>
       </summary>
+      {ep.cardDesign && <p className="hint warn-text">이 편은 ‘{CARD_DESIGN_LABEL[ep.cardDesign].split(' (')[0]}’ 템플릿이라 사이트에서 PNG로 만들어요. 피그마로 보내면 설정 템플릿 배치로 나가요 (플러그인 v10 규격은 바꾸지 않았어요).</p>}
       <div className="row-inline wraps">
         <button type="button" className="btn small primary" disabled={busy || !b.panels.length} onClick={() => exportJson('feed')}>
           {busy ? '만드는 중…' : ep.contentType === 'cardnews' ? '피그마용 내보내기 (.json)' : '피드 4:5 내보내기 (.json)'}

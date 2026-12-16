@@ -66,7 +66,7 @@ function syncServer(local: Episode, server: Episode): Episode {
 }
 
 const EP_EDITABLE: (keyof Episode)[] = [
-  'title', 'titleIsAuto', 'notes', 'situation', 'facts', 'emotions', 'humorPoint', 'unknowns', 'tags', 'purpose', 'format', 'stage', 'scheduledAt', 'links', 'sourceAssetIds', 'contentType', 'patterns', 'role', 'titleChecks', 'cardCount', 'cardStyle', 'articles', 'articleSummary', 'badge', 'cardTypo', 'titleCandidates',
+  'title', 'titleIsAuto', 'notes', 'situation', 'facts', 'emotions', 'humorPoint', 'unknowns', 'tags', 'purpose', 'format', 'stage', 'scheduledAt', 'links', 'sourceAssetIds', 'contentType', 'patterns', 'role', 'titleChecks', 'cardCount', 'cardStyle', 'articles', 'articleSummary', 'badge', 'cardTypo', 'titleCandidates', 'cardDesign', 'photoRights', 'factStatus', 'media', 'approval',
 ]
 
 export default function Workspace({ id, aiReady, imageReady }: { id: string; aiReady: boolean; imageReady: boolean }) {

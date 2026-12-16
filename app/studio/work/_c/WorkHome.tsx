@@ -8,7 +8,7 @@ import { createEpisode, deleteEpisode, getEpisode, listEpisodes, toggleHold } fr
 import { FORMAT_LABEL, STATUS_LABEL, fmtDate, fmtDateTime } from '@/lib/work/format'
 import type { ContentType, Episode, Format, Reference, Status } from '@/lib/work/types'
 import { deleteReference, listReferences, onlyUrl, updateReference } from '@/lib/work/refs'
-import { originMix, variantMemo, variantNotes } from '@/lib/work/reflab'
+import { originMix, refArticles, variantMemo, variantNotes } from '@/lib/work/reflab'
 import RefLab from './RefLab'
 import QueueBox from './QueueBox'
 import { QUEUE_LABEL } from '@/lib/work/queue'
@@ -100,7 +100,7 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
   return (
     <>
       <header className="sub-top">
-        <h1>{card ? 'AI 카드뉴스 작업' : '작업'}</h1>
+        <h1>{card ? '어쩌다 발견 작업' : '작업'}</h1>
         <SaveIndicator />
       </header>
 
@@ -339,8 +339,10 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
                 disabled={busy}
                 onClick={() => {
                   const r = openRef
-                  const seed = r.take || r.note || `@${r.account} 게시물 참고`
-                  save(seed, { referenceIds: [r.id] })
+                  const first = r.caption.split('\n').map((x) => x.trim()).find(Boolean)?.slice(0, 80)
+                  const seed = r.take || r.note || (first ? `@${r.account} 게시물: ${first}` : `@${r.account} 게시물 참고`)
+                  // 카드뉴스: 게시물 내용(장별 글자·캡션)을 '기사 읽기'에 넣어 장 구성이 제목만 보고 쓰지 않게 한다
+                  save(seed, { referenceIds: [r.id], ...(card ? refArticles(r) : {}) })
                 }}
               >
                 이 소재로 에피소드 만들기

@@ -30,11 +30,14 @@ export interface RenderCtx {
   ep?: Pick<Episode, 'cardTypo'>
 }
 
+/** 이 편이 쓰는 템플릿: 편에서 고른 것(동물 템플릿) → 없으면 설정의 카드뉴스 디자인 */
+export const designOfEp = (ep: Pick<Episode, 'cardDesign'>, s: CharacterSettings): CardDesign => ep.cardDesign ?? designOf(cardSettings(s))
+
 /** 이 편을 PNG로 그릴 때 쓰는 공통 값 (렌더·상태 판단이 같은 값을 쓰게 한곳에서) */
 export function renderCtxOf(ep: Episode, s: CharacterSettings): RenderCtx {
   const cn = cardSettings(s)
   const cat = categoryOf(ep.cardCategory)
-  return { design: designOf(cn), series: brandOf(cn).series || '어쩌다 발견', label: cat && { text: cat.label, color: cat.color }, ep }
+  return { design: designOfEp(ep, s), series: brandOf(cn).series || '어쩌다 발견', label: cat && { text: cat.label, color: cat.color }, ep }
 }
 
 /** 렌더 지문 버전: 그리는 방식(배치 계산)을 바꾸면 올려서 예전 PNG를 '다시 필요'로 만든다 */
