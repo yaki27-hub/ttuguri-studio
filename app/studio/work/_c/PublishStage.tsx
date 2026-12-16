@@ -40,6 +40,11 @@ export default function PublishStage() {
   const rows = card ? cardSyncRows(b.panels, slides, renderCtxOf(ep, ws.settings)) : []
   const staleImg = rows.filter((r) => r.slide && (r.image === 'stale' || r.image === 'missing')).length
   const staleAlt = rows.filter((r) => r.slide && r.alt === 'stale').length
+  // 노션 수집함에서 만든 편: 사진 이용권이 확인 전·사용 불가면 실제 사진을 올리지 않게 알린다
+  const rightsNote =
+    card && (ep.photoRights === '확인 전' || ep.photoRights === '사용 불가')
+      ? `사진 이용권이 ‘${ep.photoRights}’이에요. 허락이나 라이선스 없이 실제 사진(인스타·기사 사진)이 들어간 이미지는 게시하지 마세요. 직접 만든 그림이면 괜찮아요.`
+      : ''
   const syncNote =
     staleImg || staleAlt
       ? `${staleImg ? `글·디자인이 바뀌었거나 PNG가 없는 장 ${staleImg}개` : ''}${staleImg && staleAlt ? ', ' : ''}${staleAlt ? `대체텍스트가 예전 글 기준인 장 ${staleAlt}개` : ''}가 있어요. 이미지 단계에서 완성본 PNG를 다시 만들면 맞춰져요.`
@@ -122,6 +127,7 @@ export default function PublishStage() {
           </button>
         </div>
 
+        {rightsNote && <Notice kind="warn">📷 {rightsNote}</Notice>}
         {card && syncNote && <Notice kind="warn">{syncNote}</Notice>}
         <ol className="slide-list">
           {slides.map((s, i) => (
@@ -396,7 +402,8 @@ export default function PublishStage() {
             className="btn primary block"
             disabled={!imagesOk || !!busy}
             onClick={async () => {
-              if (syncNote && !confirm(`${syncNote}\n그래도 지금 상태로 게시 패키지를 받을까요?`)) return
+              const warn = [rightsNote, syncNote].filter(Boolean).join('\n')
+              if (warn && !confirm(`${warn}\n그래도 지금 상태로 게시 패키지를 받을까요?`)) return
               setBusy('zip')
               try {
                 await saver.flush()
