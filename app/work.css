@@ -653,3 +653,25 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12p
 .title-list .title-text { flex: 1 1 200px; min-width: 0; text-align: left; border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--text); cursor: pointer; }
 .title-list textarea { flex: 1 1 200px; font: inherit; }
 .title-pick .row-inline textarea { flex: 1 1 200px; font: inherit; }
+
+/* 소재 수집함 (노션 동물뉴스 수집함) */
+.inbox-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.inbox-filters input[type="search"] { flex: 1 1 220px; min-width: 0; }
+.inbox-grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.inbox-grid.has-detail { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+.inbox-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.inbox-row { display: grid; gap: 4px; width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 10px 12px; font: inherit; color: var(--text); cursor: pointer; }
+.inbox-row.on { border-color: var(--accent); background: var(--accent-soft); }
+.inbox-title { font-weight: 700; word-break: keep-all; }
+.inbox-sub { word-break: break-all; }
+.inbox-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.inbox-detail { position: sticky; top: 12px; max-height: calc(100dvh - 24px); overflow: auto; display: grid; gap: 10px; }
+.inbox-props { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; margin: 0; }
+.inbox-props dt { color: var(--muted); }
+.inbox-props dd { margin: 0; word-break: break-all; }
+.inbox-slides { padding-left: 18px; display: grid; gap: 6px; margin: 0; }
+@media (max-width: 900px) {
+  .inbox-grid.has-detail { grid-template-columns: minmax(0, 1fr); }
+  .inbox-grid.has-detail .inbox-list { display: none; }
+  .inbox-detail { position: static; max-height: none; }
+}

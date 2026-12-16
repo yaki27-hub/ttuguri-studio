@@ -120,6 +120,10 @@ export interface Episode extends Base {
   cardTypo?: import('./cardTypo').CardTypo
   /** 카드뉴스: 표지 후킹 제목 후보 */
   titleCandidates?: TitleCandidate[]
+  /** 노션 '동물뉴스 수집함'에서 만든 편: 그 페이지 ID */
+  inboxPageId?: string
+  /** 수집함의 '사진 이용권' (확인 전 · 공식 사용 허용 · 재현 일러스트 · 사용 불가) */
+  photoRights?: string
 }
 
 export interface TitleCandidate {
