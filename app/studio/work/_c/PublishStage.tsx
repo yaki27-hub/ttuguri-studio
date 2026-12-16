@@ -14,6 +14,7 @@ import { buildPublishZip, buildTextDraftZip, checkSlides, finalCaption, type Pac
 import { METRIC_KEYS, type Metric, type MetricKey, type Publication, type Slide } from '@/lib/work/types'
 import { AssetImage, CopyButton, Field, FilePick, ListField, Modal, Notice } from './ui'
 import GenBox from './GenBox'
+import ReviewBox from './ReviewBox'
 import { hashText } from './SourceStage'
 import { useWS } from './Workspace'
 
@@ -97,6 +98,7 @@ export default function PublishStage() {
 
   return (
     <div className="stack">
+      <ReviewBox />
       <section className="card">
         <div className="card-head">
           <h2>슬라이드 (게시 이미지)</h2>

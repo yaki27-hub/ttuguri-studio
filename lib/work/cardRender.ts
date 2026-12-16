@@ -7,11 +7,14 @@
 import { deleteAssetIfUnused, getAsset, newSlide, putAsset, saveSlides } from './repo'
 import type { CardDesign, Panel, Slide } from './types'
 import { MINT } from './cardDesign'
-import { eojBodySteps, eojCoverTitleLeading, eojCoverTitleSize, fontOf, loadTypoFonts, typoAll, type ResolvedStyle, type TypoAlign } from './cardTypo'
+import { ANIMAL, animalTitle, eojBodySteps, eojCoverTitleLeading, eojCoverTitleSize, fontOf, loadTypoFonts, typoAll, type ResolvedStyle, type TypoAlign } from './cardTypo'
 import { nextAlt, renderKeyOf, type RenderCtx } from './cardSync'
 
 export const RENDER_W = 1080
 export const RENDER_H = 1350
+
+/** 템플릿별 출력 크기 (동물 사진 릴스만 9:16) */
+export const canvasSize = (d: CardDesign) => (d === 'animal_reel' ? { w: 1080, h: 1920 } : { w: RENDER_W, h: RENDER_H })
 
 const C = { bg: '#1A1A1A', black: '#000000', ink: '#FFFFFF', accent: '#00EEFF', dim: '#7A7A7A' }
 const FAMILY = '"Pretendard Variable", Pretendard, "Noto Sans KR", system-ui, sans-serif'
@@ -247,6 +250,8 @@ export interface RenderedCard {
   overflow: boolean
   /** 그릴 때의 입력 지문 (lib/work/cardSync renderKeyOf) */
   renderKey: string
+  /** 검수에 보여 줄 문제 (줄 수 초과·사진 없음 등) — 동물 템플릿 */
+  notes?: string[]
 }
 
 async function heroOf(p: Panel) {
@@ -522,7 +527,147 @@ async function renderMint(p: Panel, i: number, n: number, ctx: RenderCtx): Promi
 }
 
 /** PNG로 바로 만들 수 있는 디자인 */
-export const canRender = (d: CardDesign) => d === 'mint' || d === 'eojjeoda'
+export const canRender = (d: CardDesign) => d === 'mint' || d === 'eojjeoda' || d === 'animal' || d === 'animal_reel'
+
+/* ───────── 동물 템플릿 (명세 5.1 · 5.3) ─────────
+ * 이미지와 글자는 독립 레이어: 사진(장 그림)은 그대로 두고 글 레이어만 그 위·아래에 그린다.
+ * 글 레이어 위치(x·y)·폭(w)·줄 수(maxLines)는 글자 디자인에서 바꿀 수 있고, 없으면 템플릿이 자동으로 쌓는다.
+ * 줄 수를 넘으면 크기를 0.92배씩 줄이되 최소 크기(제목 44·본문 28·출처 22) 아래로는 줄이지 않고 경고한다 (자르지 않음).
+ */
+const ANIMAL_MIN: Record<'title' | 'subtitle' | 'body' | 'source', number> = { title: 44, subtitle: 28, body: 28, source: 22 }
+
+interface Fitted {
+  block: Block
+  height: number
+  lines: number
+  /** 최소 크기로도 줄 수를 넘음 */
+  over: boolean
+}
+
+/** 줄 수에 맞게 (크기를 직접 바꾼 칸은 줄이지 않는다) */
+function fitBlock(g: Ctx, text: string, S: ResolvedStyle, width: number, maxLines: number | undefined, min: number, size = S.size, accent?: [number, number]): Fitted {
+  let sz = size
+  const make = (z: number): Block => ({ text, font: fontFrom(S, z), lineH: z * S.leading, color: S.color, hot: S.accent, width, accent, align: S.align })
+  let b = make(sz)
+  let l = layout(g, b)
+  const shrink = !S.changed.includes('size')
+  while (maxLines && l.lines.length > maxLines && shrink && sz > min) {
+    sz = Math.max(min, Math.round(sz * 0.92))
+    b = make(sz)
+    l = layout(g, b)
+  }
+  return { block: b, height: l.height, lines: l.lines.length, over: !!maxLines && l.lines.length > maxLines }
+}
+
+async function renderAnimal(p: Panel, i: number, n: number, ctx: RenderCtx): Promise<RenderedCard> {
+  const reel = ctx.design === 'animal_reel'
+  const { w: W, h: H } = canvasSize(ctx.design)
+  const T = typoAll(ctx.design, ctx.ep, p)
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const g = c.getContext('2d')!
+  const cover = i === 0
+  const head = p.scene.trim()
+  const body = p.narration.trim().replace(/\n\s*\n/g, '\n')
+  const src = p.action.trim()
+  const notes: string[] = []
+  let overflow = false
+
+  g.fillStyle = ANIMAL.bg
+  g.fillRect(0, 0, W, H)
+  const img = await heroOf(p)
+  // 사진 자리: 릴스는 화면 전체, 4:5 는 표지 위 880 · 본문 장 위 760 (사진이 없으면 글만 — AI 사진으로 채우지 않는다)
+  const photoH = reel ? H : img ? (cover ? 880 : 760) : 0
+  if (img) {
+    g.save()
+    g.beginPath()
+    g.rect(0, 0, W, photoH)
+    g.clip()
+    coverFit(g, img, W, photoH)
+    g.restore()
+    img.close()
+    const fadeTop = reel ? H * 0.42 : photoH - 240
+    const fadeEnd = reel ? H * 0.62 : photoH
+    const grad = g.createLinearGradient(0, fadeTop, 0, fadeEnd)
+    grad.addColorStop(0, 'rgba(34,43,41,0)')
+    grad.addColorStop(1, reel ? 'rgba(34,43,41,0.9)' : 'rgba(34,43,41,1)')
+    g.fillStyle = grad
+    g.fillRect(0, fadeTop, W, fadeEnd - fadeTop)
+    if (reel) {
+      g.fillStyle = 'rgba(34,43,41,0.9)'
+      g.fillRect(0, fadeEnd, W, H - fadeEnd)
+    }
+  } else {
+    notes.push(cover || reel ? '사진 없음 — 권리를 확인한 사진을 장에 첨부하세요' : '사진 없음 (글만 있는 장)')
+    // 글만 있는 장: 위에 짧은 포인트 선
+    g.fillStyle = ANIMAL.accent
+    g.fillRect(72, reel ? 300 : 150, 72, 6)
+  }
+
+  const X = 72
+  const IW = reel ? 840 : 936
+  // 글 레이어
+  const tt = reel ? { size: T.title.size, maxLines: T.title.maxLines } : animalTitle(T.title, cover)
+  const titleS = T.title
+  const bodyS = cover ? T.subtitle : T.body
+  const L = {
+    title: head ? fitBlock(g, head, titleS, titleS.w ?? IW, tt.maxLines, ANIMAL_MIN.title, tt.size, accentRange(head, p.direction, false)) : undefined,
+    body: body ? fitBlock(g, body, bodyS, bodyS.w ?? IW, bodyS.maxLines, cover ? ANIMAL_MIN.subtitle : ANIMAL_MIN.body) : undefined,
+    source: src ? fitBlock(g, `${img && (cover || reel) ? '사진·출처' : '출처'} · ${src}`, T.source, T.source.w ?? IW, T.source.maxLines, ANIMAL_MIN.source) : undefined,
+  }
+  if (L.title?.over) notes.push(`제목이 ${tt.maxLines}줄을 넘어요 — 글을 줄이거나 줄 수를 늘리세요`)
+  if (L.body?.over) notes.push(`${cover ? '부제' : '본문'}이 ${bodyS.maxLines}줄을 넘어요`)
+  if (L.source?.over) notes.push('출처가 길어요')
+
+  // 아래 한계 (출처·쪽수 위) — 릴스는 인스타 아래 UI(420px) 위
+  const footTop = reel ? H - 420 : H - 90
+  const srcH = L.source?.height ?? 0
+  const srcTop = T.source.y ?? footTop - srcH - (reel ? 16 : 10)
+  const limit = (T.source.y === undefined ? srcTop : footTop) - 24
+  const gap = reel ? 24 : 22
+
+  // 자동 위치: 4:5 는 사진 아래에서 아래로 쌓기, 릴스는 아래(limit)에 붙여 위로 쌓기
+  const titleH = L.title?.height ?? 0
+  const bodyH = L.body?.height ?? 0
+  const stackH = titleH + (L.title && L.body ? gap : 0) + bodyH
+  const autoTop = reel ? limit - stackH : img ? photoH + (cover ? 25 : 40) : cover ? 380 : 200
+  const titleTop = titleS.y ?? autoTop
+  const bodyTop = bodyS.y ?? (L.title ? titleTop + titleH + gap : autoTop)
+
+  if (L.title) draw(g, L.title.block, titleS.x ?? X, titleTop)
+  if (L.body) draw(g, L.body.block, bodyS.x ?? X, bodyTop)
+  if (L.source) draw(g, L.source.block, T.source.x ?? X, srcTop)
+
+  const bottom = Math.max(L.title ? titleTop + titleH : 0, L.body ? bodyTop + bodyH : 0)
+  if (bottom > limit + 1) {
+    overflow = true
+    notes.push(reel ? '글이 아래 인스타 화면 요소 자리까지 내려가요' : '글이 출처·쪽수 자리까지 내려가요')
+  }
+  const top = Math.min(L.title ? titleTop : H, L.body ? bodyTop : H)
+  if (reel && top < 220) {
+    overflow = true
+    notes.push('글이 위쪽 화면 요소 자리(220px)까지 올라가요')
+  }
+  if (!reel && img && top < photoH - 40 && (titleS.y === undefined && bodyS.y === undefined)) {
+    overflow = true
+    notes.push('글이 사진을 가려요')
+  }
+  if (L.title?.over || L.body?.over) overflow = true
+
+  // 쪽수 (4:5 만 · 릴스는 한 장씩 영상으로 이어 붙여서 넣지 않는다)
+  if (!reel && n > 1) {
+    const FT = T.footer
+    setFont(g, { ...fontFrom(FT), spacing: 0 })
+    g.fillStyle = FT.color
+    g.textAlign = 'right'
+    g.fillText(`${i + 1}/${n}`, X + 936, baseline(g, H - 78, FT.size * 1.2))
+    g.textAlign = 'left'
+  }
+
+  const blob = await new Promise<Blob>((res, rej) => c.toBlob((x) => (x ? res(x) : rej(new Error('PNG를 만들지 못했어요.'))), 'image/png'))
+  return { panelId: p.id, blob, overflow, renderKey: renderKeyOf(p, i, n, ctx), notes }
+}
 
 /** 디자인에 맞게 장들을 PNG로. all: 그 편의 전체 장 (쪽수·표지 판단용), panels: 그릴 장 */
 /** 표지 카테고리 라벨 (어쩌다 발견 민트) */
@@ -537,9 +682,10 @@ export async function renderCards(ctx: RenderCtx, panels: Panel[], all: Panel[] 
   await loadFonts(text, panels.flatMap((p) => Object.values(typoAll(ctx.design, ctx.ep, p))))
   const out: RenderedCard[] = []
   const mint = ctx.design === 'mint'
+  const animal = ctx.design === 'animal' || ctx.design === 'animal_reel'
   for (const p of panels) {
     const i = all.findIndex((x) => x.id === p.id)
-    out.push(mint ? await renderMint(p, i, all.length, ctx) : await renderOne(p, i, all.length, ctx))
+    out.push(animal ? await renderAnimal(p, i, all.length, ctx) : mint ? await renderMint(p, i, all.length, ctx) : await renderOne(p, i, all.length, ctx))
   }
   return out
 }

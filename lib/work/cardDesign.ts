@@ -22,7 +22,13 @@ export const CARD_DESIGN_LABEL: Record<CardDesign, string> = {
   master: '내 피그마 마스터 (파일 안 ai_title · page 컴포넌트)',
   seodang: 'AI 서당 스타일 (어두운 배경 · 청록 강조)',
   plain: '기본 (그림 위에 글자만)',
+  animal: '동물 미니 카드뉴스 (4:5 · 실제 사진 위 · 어두운 녹회색 · 흰 글씨)',
+  animal_reel: '동물 사진 릴스 (9:16 · 사진 한 장 + 큰 제목)',
 }
+
+/** 편마다 고르는 템플릿 (사이트에서 PNG로 그린다. 피그마 플러그인 v10 계약에는 넣지 않는다) */
+export const EPISODE_DESIGNS: CardDesign[] = ['animal', 'animal_reel']
+export const isAnimal = (d: CardDesign) => d === 'animal' || d === 'animal_reel'
 
 export const SEODANG_BRAND: CardBrand = {
   name: 'AI 서당',

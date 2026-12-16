@@ -124,6 +124,30 @@ export interface Episode extends Base {
   inboxPageId?: string
   /** 수집함의 '사진 이용권' (확인 전 · 공식 사용 허용 · 재현 일러스트 · 사용 불가) */
   photoRights?: string
+  /** 이 편만 쓰는 템플릿 (없으면 설정의 카드뉴스 디자인). 동물 템플릿(animal·animal_reel)은 편마다 고른다 */
+  cardDesign?: CardDesign
+  /** 기획 JSON·수집함에서 온 포맷 (lib/work/plan PlanFormat) */
+  planFormat?: import('./plan').PlanFormat
+  /** 기획 JSON draft_key */
+  draftKey?: string
+  /** 중복 판단 키 (draft·노션 페이지·정규화 URL) — lib/work/plan dedupeKeys */
+  dedupeKeys?: string[]
+  /** 사실 확인 상태 (기획 JSON factcheck.status) */
+  factStatus?: import('./plan').FactStatus
+  /** 이미지 출처·권리 (기획 JSON media) — 외부 사진·AI·직접 제작 구분 */
+  media?: import('./plan').PlanMedia[]
+  /** 검수 승인: 승인한 내용 지문. 지금 내용 지문과 다르면 승인이 풀린다 (lib/work/approval) */
+  approval?: Approval
+}
+
+export interface Approval {
+  /** 승인할 때의 내용 지문 */
+  rev: string
+  at: ISO
+  /** 사람이 체크한 검수 항목 id */
+  checks: string[]
+  /** 승인 번호 (파일 이름 v번호) */
+  no: number
 }
 
 export interface TitleCandidate {
@@ -330,7 +354,7 @@ export interface CardNewsSettings {
   brand?: Partial<CardBrand>
 }
 
-export type CardDesign = 'mint' | 'eojjeoda' | 'master' | 'seodang' | 'plain'
+export type CardDesign = 'mint' | 'eojjeoda' | 'master' | 'seodang' | 'plain' | 'animal' | 'animal_reel'
 export interface CardBrand {
   /** 계정 이름. 첫 단어가 강조색 (예: AI 서당) */
   name: string

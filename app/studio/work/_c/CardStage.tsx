@@ -8,8 +8,8 @@ import {
   toDraftItem, type CardOp, type CardsDoc,
 } from '@/lib/work/cards'
 import { fmtDateTime } from '@/lib/work/format'
-import { designOf, isDark } from '@/lib/work/cardDesign'
-import type { Episode, Panel } from '@/lib/work/types'
+import { CARD_DESIGN_LABEL, EPISODE_DESIGNS, designOf, isDark } from '@/lib/work/cardDesign'
+import type { CardDesign, Episode, Panel } from '@/lib/work/types'
 import { CopyButton, Field, Notice } from './ui'
 import GenBox from './GenBox'
 import { useWS } from './Workspace'
@@ -67,6 +67,18 @@ export default function CardStage() {
           </Notice>
         )}
         <Field label="작업 제목" single value={ep.title} onChange={(v) => ws.editEp({ title: v, titleIsAuto: false })} />
+        <div className="field">
+          <label htmlFor="card-tpl">템플릿</label>
+          <select id="card-tpl" value={ep.cardDesign ?? ''} onChange={(e) => ws.editEp({ cardDesign: (e.target.value || undefined) as CardDesign | undefined })}>
+            <option value="">설정 템플릿 ({CARD_DESIGN_LABEL[designOf(cardSettings(ws.settings))].split(' (')[0]})</option>
+            {EPISODE_DESIGNS.map((d) => (
+              <option key={d} value={d}>
+                {CARD_DESIGN_LABEL[d]}
+              </option>
+            ))}
+          </select>
+          <p className="hint">템플릿을 바꿔도 장 글·사진은 그대로예요. 완성본 PNG만 ‘다시 필요’가 돼요. 동물 템플릿은 사이트에서 PNG로 만들고 피그마 내보내기는 쓰지 않아요.</p>
+        </div>
         <div className="field">
           <label htmlFor="card-cat">카테고리 (표지 라벨)</label>
           <select id="card-cat" value={ep.cardCategory ?? ''} onChange={(e) => ws.editEp({ cardCategory: isCategory(e.target.value) ? e.target.value : undefined })}>
@@ -202,10 +214,12 @@ function CardEditor({ p, i, count, onMove }: { p: Panel; i: number; count: numbe
   const story = style === 'story'
   const L = limitsOf(style)[role]
   const F = CARD_FIELD_LABEL[role]
-  const seodang = isDark(cardSettings(ws.settings))
-  const mint = designOf(cardSettings(ws.settings)) === 'mint'
+  // 편에서 동물 템플릿을 고르면 설정 디자인(민트·어두운 판)의 칸 안내는 쓰지 않는다
+  const own = !!ep.cardDesign
+  const seodang = !own && isDark(cardSettings(ws.settings))
+  const mint = !own && designOf(cardSettings(ws.settings)) === 'mint'
   // 아래 해시태그 줄을 쓰는 디자인 (어쩌다 발견 어두운 판·민트)
-  const eoj = mint || designOf(cardSettings(ws.settings)) === 'eojjeoda'
+  const eoj = mint || (!own && designOf(cardSettings(ws.settings)) === 'eojjeoda')
   const [op, setOp] = useState<CardOp>()
   const [request, setRequest] = useState('')
   const [history, setHistory] = useState(false)
@@ -262,7 +276,7 @@ function CardEditor({ p, i, count, onMove }: { p: Panel; i: number; count: numbe
           onChange={(v) => edit({ direction: v })}
           hint={seodang && p.direction.trim() && !p.scene.includes(p.direction.trim()) ? '제목에 똑같이 들어 있어야 칠해져요.' : <Count v={p.direction} max={L.highlight} />}
         />
-        {story && <Field label="출처 (예: Quanta Magazine)" single value={p.action} readOnly={p.locked} onChange={(v) => edit({ action: v })} />}
+        {(story || own) && <Field label={own ? '사진·출처 표기 (권리자 · 예: @계정명, 기관명)' : '출처 (예: Quanta Magazine)'} single value={p.action} readOnly={p.locked} onChange={(v) => edit({ action: v })} />}
         <Field label="이미지 메모" value={p.productionNotes} readOnly={p.locked} rows={1} onChange={(v) => edit({ productionNotes: v })} placeholder="이 장 문구에 맞는 그림 한 줄" />
         <Field label="확인 필요 (수치·제도·출처)" value={p.adaptationNotes} readOnly={p.locked} rows={1} onChange={(v) => edit({ adaptationNotes: v })} className="wide" placeholder="확인이 끝나면 비워 두세요" />
         <div className="wide">
