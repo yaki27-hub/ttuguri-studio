@@ -32,7 +32,7 @@ export const TOON_H = 1350
 export const TOON_V = 1
 const FAMILY = '"Pretendard Variable", Pretendard, "Noto Sans KR", system-ui, sans-serif'
 const T = { bg: '#FFFFFF', ink: '#1E1E1E', dim: '#6B6B6B', line: '#E6E2DA', box: 'rgba(255,255,255,0.94)' }
-const DEFAULT_SIZE: Record<ToonLayout, number> = { single: 46, cuts: 44, comic: 32 }
+const DEFAULT_SIZE: Record<ToonLayout, number> = { single: 58, cuts: 54, comic: 42 }
 export const toonSize = (t: ToonTemplate) => t.size ?? DEFAULT_SIZE[t.layout]
 
 /** 편에 고른 레이아웃이 없으면 형식에서 짐작한다 (single → 1컷, four → 2~4컷, captions → 컷자막형) */
