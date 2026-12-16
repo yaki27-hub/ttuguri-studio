@@ -440,6 +440,8 @@ export interface Reference extends Base {
   variants?: RefVariant[]
   /** 어느 채널의 레퍼런스인지 (없으면 뚜구리툰) */
   channel?: 'toon' | 'card'
+  /** 장별 이미지 글자를 읽은 결과 (원문·번역·캡션). 뜯어보기·변주·에피소드 원문에 쓴다 */
+  slidesText?: string
 }
 
 export interface RefBreakdown {

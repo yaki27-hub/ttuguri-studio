@@ -7,6 +7,8 @@ import { ParseError, extractJSON } from '@/lib/work/prompts'
 import { breakdownPrompt, parseBreakdown, parseVariants, splitLines, variantsPrompt } from '@/lib/work/reflab'
 import type { CharacterSettings, Episode, RefBreakdown, RefVariant, Reference } from '@/lib/work/types'
 import { aiDraft } from '../actions'
+import { translateIgUrl } from '../similar'
+import { translationText, type Translation } from '@/lib/work/translated'
 import { CopyButton, Field, Notice } from './ui'
 
 /** 작업실 밖에서 쓰는 AI 보조: ① AI로 받기(키가 있을 때) ② 프롬프트 복사 → 붙여넣기 */
@@ -107,6 +109,22 @@ export default function RefLab({ r, aiReady, onCreate, busy, onSaved, channel = 
     await persist({ breakdown: { ...src, updatedAt: new Date().toISOString() } }, '뜯어보기를 저장했어요.')
   }
 
+  const [reading, setReading] = useState(false)
+  async function readSlides() {
+    setReading(true)
+    setMsg('')
+    try {
+      const res = await translateIgUrl(ref.url, ref.account, channel)
+      if (res.error || !('post' in res) || !res.post) throw new Error(res.error || '게시물을 읽지 못했어요.')
+      const t = res as Translation
+      if (!t.read) throw new Error(t.readError || '이미지 속 글자를 읽지 못했어요.')
+      await persist({ slidesText: translationText(t), caption: ref.caption || t.post.caption }, `장별 글자를 읽었어요 (${t.read.slides.length}장${t.post.coverOnly ? ' · 첫 장만' : ''}). 이제 AI로 뜯어보기를 다시 해 보세요.`)
+    } catch (e) {
+      setMsg(`장별 글자를 읽지 못했어요: ${(e as Error).message}`)
+    }
+    setReading(false)
+  }
+
   const variants = ref.variants ?? []
   const setVariant = (id: string, patch: Partial<RefVariant>) => persist({ variants: variants.map((v) => (v.id === id ? { ...v, ...patch } : v)) }, '')
 
@@ -129,6 +147,20 @@ export default function RefLab({ r, aiReady, onCreate, busy, onSaved, channel = 
       {tab === 'breakdown' && (
         <div className="lab-pane">
           <p className="muted small">왜 터졌는지 분해해 두면, 주제만 바꿔 같은 틀로 여러 편을 뽑을 수 있어요.</p>
+          {ref.platform === 'instagram' && (
+            <div className="row-inline wraps">
+              <button type="button" className="btn small" disabled={reading} onClick={readSlides}>
+                {reading ? '장별로 읽는 중…' : ref.slidesText ? '장별 글자 다시 읽기 (Gemini)' : '장별 글자 읽기 (Gemini)'}
+              </button>
+              <span className="hint">{ref.slidesText ? '읽은 장별 글자로 뜯어봐요.' : '캡션만으로는 장 흐름을 추정밖에 못 해요. 이미지 글자를 한 번 읽으면 정확해져요(소액 비용).'}</span>
+            </div>
+          )}
+          {ref.slidesText && (
+            <details className="small">
+              <summary>읽은 장별 글자 보기</summary>
+              <pre className="body-text art-text">{ref.slidesText.slice(0, 6000)}</pre>
+            </details>
+          )}
           <Field label="본 대로 컷별로 적기 (AI용, 선택)" value={seen} onChange={setSeen} placeholder={'1컷: 출근길 지하철, "오늘은 칼퇴한다"\n2컷: …'} hint="AI는 그림을 못 봐요. 컷마다 장면·문구를 짧게 적어 주면 정확해져요." />
           <AiAssist
             aiReady={aiReady}

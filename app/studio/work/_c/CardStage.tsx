@@ -13,6 +13,7 @@ import type { CardDesign, Episode, Panel } from '@/lib/work/types'
 import { CopyButton, Field, Notice } from './ui'
 import GenBox from './GenBox'
 import { useWS } from './Workspace'
+import { useEpRefs } from './useEpRefs'
 import CardTypoEditor from './CardTypoEditor'
 import CardTitlePicker from './CardTitlePicker'
 
@@ -27,6 +28,8 @@ export default function CardStage() {
   const over = cards.map((p, i) => overLimits(p, i, cards.length, style)).filter((x) => x.length).length
   const checks = cards.filter((p) => needsCheck(p.adaptationNotes)).length
   const read = ep.facts.some((f) => f.quote)
+  const { refs } = useEpRefs(ep)
+  const refWithBreakdown = refs.filter((r) => r.breakdown?.formula || r.breakdown?.flow.length)
 
   const move = (from: number, to: number) => {
     if (to < 0 || to >= cards.length) return
@@ -66,6 +69,12 @@ export default function CardStage() {
             </button>
           </Notice>
         )}
+        {refs.length > 0 &&
+          (refWithBreakdown.length ? (
+            <p className="hint">📌 장 구성에 참고 게시물 틀을 써요: {refWithBreakdown.map((r) => `@${r.account} — ${r.breakdown!.formula || '장 흐름'}`).join(' · ')}</p>
+          ) : (
+            <p className="hint">연결된 레퍼런스(@{refs.map((r) => r.account).join(', @')})를 아직 뜯어보지 않았어요. 레퍼런스 보드에서 ① 뜯어보기를 저장하면 그 틀(장 흐름·후킹·마무리)이 장 구성에 들어가요.</p>
+          ))}
         <Field label="작업 제목" single value={ep.title} onChange={(v) => ws.editEp({ title: v, titleIsAuto: false })} />
         <div className="field">
           <label htmlFor="card-tpl">템플릿</label>
@@ -142,7 +151,7 @@ export default function CardStage() {
           targetIds={cards.map((p) => p.id)}
           operation="장 구성 초안"
           compact={cards.length > 0}
-          buildPrompt={() => cardsPrompt(ep, ws.settings, target, cards.filter((p) => p.locked), cards)}
+          buildPrompt={() => cardsPrompt(ep, ws.settings, target, cards.filter((p) => p.locked), cards, refs)}
           parse={(raw) => parseCards(raw, { range: [CARD_MIN, CARD_MAX] })}
           getBase={() => ep.panelsRevision}
           preview={(doc) => <CardsPreview items={doc.items} style={style} />}
