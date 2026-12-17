@@ -9,7 +9,7 @@ export type BoardCol = 'idea' | 'draft' | 'final' | 'posted'
 export const BOARD_COLS: { id: BoardCol; label: string; desc: string }[] = [
   { id: 'idea', label: '아이디어', desc: '장 구성 전 (대기 중 포함)' },
   { id: 'draft', label: '초안', desc: '장 구성이 생긴 편' },
-  { id: 'final', label: '완성', desc: '게시 준비' },
+  { id: 'final', label: '완성', desc: '완성본이 나왔거나 게시 준비 중' },
   { id: 'posted', label: '발행', desc: '게시 완료' },
 ]
 
@@ -18,7 +18,9 @@ export function boardCol(e: Episode): BoardCol {
   if (e.status === 'published') return 'posted'
   if (e.status === 'ready') return 'final'
   if (e.queue === 'waiting' || e.queue === 'running') return 'idea'
-  if (e.stage === 'panels' || e.stage === 'images' || e.stage === 'publish' || e.status === 'confirmed_panels' || e.status === 'illustrating') return 'draft'
+  // 게시 단계까지 간 편(한 번에 만들기로 완성본까지 나온 편 포함)은 완성으로 본다
+  if (e.stage === 'publish') return 'final'
+  if (e.stage === 'panels' || e.stage === 'images' || e.status === 'confirmed_panels' || e.status === 'illustrating') return 'draft'
   return 'idea'
 }
 

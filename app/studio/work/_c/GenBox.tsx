@@ -142,11 +142,17 @@ export default function GenBox<T>(p: Props<T>) {
                 요청 취소
               </button>
             )}
-            <CopyButton text={() => snapshot().prompt} label="프롬프트 복사" className="small" />
+            {!ws.aiReady && <CopyButton text={() => snapshot().prompt} label="프롬프트 복사" className="small" />}
           </div>
           {!ws.aiReady && <p className="hint">AI 키가 연결되지 않았어요. 프롬프트를 복사해 Claude·Gemini 등에 붙여넣고, 받은 JSON을 아래에 붙여넣으세요.</p>}
           <details className="paste">
-            <summary className="small">결과 붙여넣기</summary>
+            <summary className="small">{ws.aiReady ? '다른 AI로 직접 받기 (선택)' : '결과 붙여넣기'}</summary>
+            {ws.aiReady && (
+              <div className="row-inline">
+                <CopyButton text={() => snapshot().prompt} label="요청문 복사" className="small" />
+                <span className="hint">복사해 다른 AI에 넣고, 받은 답을 아래에 붙여넣어요.</span>
+              </div>
+            )}
             <label className="sr-only" htmlFor={`paste-${p.operation}`}>
               생성 결과 JSON
             </label>

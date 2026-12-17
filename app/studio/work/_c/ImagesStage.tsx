@@ -7,6 +7,7 @@ import { dialogueLines, sceneDescription } from '@/lib/work/prompts'
 import { cardName, cardSettings } from '@/lib/work/cards'
 import { brandOf, cardRefIds, coverOnlyImage, designOf } from '@/lib/work/cardDesign'
 import { applyRendered, canRender, renderCards } from '@/lib/work/cardRender'
+import { finishToon } from '@/lib/work/quickMake'
 import { cardGenPrompt, cutGenPrompt, higgsfieldPrompt } from '@/lib/work/imagegen'
 import { SHOTS, SHOT_HINT, SHOT_LABEL, shotPlan } from '@/lib/work/shots'
 import type { Shot } from '@/lib/work/types'
@@ -47,6 +48,7 @@ export default function ImagesStage() {
         {!confirmed && <Notice>콘티 확정 전이에요. 첨부는 가능하지만 확정 후 작업을 권해요.</Notice>}
         {ep.contentType === 'cardnews' && canRender(designOf(cardSettings(ws.settings))) && <RenderBox />}
         {ep.contentType !== 'cardnews' && ws.imageReady && <BatchGen />}
+        {ep.contentType !== 'cardnews' && <ToonRenderBox />}
         <FigmaBox />
         {['confirmed_panels'].includes(ep.status) && (
           <button type="button" className="btn primary block" onClick={() => ws.act(() => setStatus(ep, 'illustrating', '이미지 작업 시작'), '이미지 작업을 시작했어요.')}>
@@ -381,6 +383,41 @@ function RenderBox() {
       </div>
       {noArt > 0 && <p className="hint">{mint ? `그림이 없는 장이 ${noArt}개 있어요. 없으면 민트 단색 배경으로 나와요.` : '표지 그림이 아직 없어요. 없으면 표지 위쪽이 검게 나와요.'}</p>}
       {todo.length < b.panels.length && <p className="hint">피그마 완성본이 붙은 {b.panels.length - todo.length}장은 그리지 않고 그 완성본을 써요.</p>}
+      {msg && (warn ? <Notice kind="warn">{msg}</Notice> : <p className="small">{msg}</p>)}
+    </div>
+  )
+}
+
+/** 인스타툰 완성본을 사이트에서 바로: 그림 위에 제목·대사·자막을 올려 게시 슬라이드에 붙인다 */
+function ToonRenderBox() {
+  const ws = useWS()
+  const { ep, b } = ws
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [warn, setWarn] = useState(false)
+  const todo = b.panels.filter((p) => p.assetId && !p.assetIsFinal)
+  const noArt = b.panels.filter((p) => !p.assetId).length
+
+  async function run() {
+    setBusy(true)
+    setMsg('')
+    const r = await ws.act(() => finishToon(ep.id))
+    setBusy(false)
+    if (!r) return
+    setWarn(r.overflow > 0)
+    setMsg(`${todo.length}컷에 대사를 넣어 게시 슬라이드 ${r.slides}장에 붙였어요.${r.overflow ? ` 대사가 그림을 많이 가린 컷이 ${r.overflow}개 있어요 — 콘티에서 대사를 줄이고 다시 만들어 주세요.` : ''} 게시 단계에서 받을 수 있어요.`)
+  }
+
+  return (
+    <div className="figma-box">
+      <div className="row-inline wraps">
+        <button type="button" className="btn small primary" disabled={busy || !todo.length} onClick={run}>
+          {busy ? '만드는 중…' : `완성본 만들기 · 대사 넣기 (${todo.length}컷)`}
+        </button>
+        <span className="muted small">피그마 없이 그림 위에 제목·말풍선·자막을 올려요</span>
+      </div>
+      {noArt > 0 && <p className="hint">그림이 없는 컷 {noArt}개는 건너뛰어요.</p>}
+      {b.panels.some((p) => p.assetIsFinal && p.assetId) && <p className="hint">‘대사 포함 최종 이미지’로 표시한 컷은 그대로 써요.</p>}
       {msg && (warn ? <Notice kind="warn">{msg}</Notice> : <p className="small">{msg}</p>)}
     </div>
   )

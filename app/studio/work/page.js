@@ -12,7 +12,7 @@ export default async function WorkPage() {
   return (
     <main className="wrap narrow">
       <Nav active="work" />
-      <WorkHome notionReady={envStatus().notion.ready} aiReady={envStatus().ai.ready} channel={await getChannel()} />
+      <WorkHome notionReady={envStatus().notion.ready} aiReady={envStatus().ai.ready} imageReady={envStatus().image.ready} channel={await getChannel()} />
     </main>
   );
 }

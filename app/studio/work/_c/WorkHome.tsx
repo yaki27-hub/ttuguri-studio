@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { onBroadcast } from '@/lib/work/db'
 import { createEpisode, deleteEpisode, getEpisode, listEpisodes, toggleHold } from '@/lib/work/repo'
 import { FORMAT_LABEL, STATUS_LABEL, fmtDate, fmtDateTime } from '@/lib/work/format'
@@ -20,10 +20,11 @@ import { SaveIndicator } from './Backup'
 import NotionIdeas from './NotionIdeas'
 import CarouselMaker from './CarouselMaker'
 import CardBoard from './CardBoard'
+import QuickMake from './QuickMake'
 
 const SAMPLE = '새 프로젝트에 들어갔는데 앞자리, 뒷자리, 옆자리 사람이 다 나가고 나 혼자 남았다.'
 
-export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 'toon' }: { notionReady: boolean; aiReady: boolean; channel?: 'toon' | 'card' }) {
+export default function WorkHome({ notionReady: notionEnv, aiReady, imageReady = false, channel = 'toon' }: { notionReady: boolean; aiReady: boolean; imageReady?: boolean; channel?: 'toon' | 'card' }) {
   const card = channel === 'card'
   // 노션 에피소드 DB는 뚜구리툰 것이라 카드뉴스 채널에서는 쓰지 않는다
   const notionReady = notionEnv && !card
@@ -97,15 +98,7 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
   const filtering = q || st || fmt || scheduled
   const mix = useMemo(() => originMix(eps ?? []), [eps])
 
-  return (
-    <>
-      <header className="sub-top">
-        <h1>{card ? 'AI 카드뉴스 작업' : '작업'}</h1>
-        <SaveIndicator />
-      </header>
-
-      {card && <CarouselMaker refs={refs} aiReady={aiReady} onChange={load} />}
-
+  const memoBox = (
       <section className="card">
         <h2>{card ? '직접 메모, 또는 링크 저장' : '있었던 일 한두 문장, 또는 링크'}</h2>
         <p className="muted small">글을 쓰면 소재 메모로, 게시물 링크를 붙이면 레퍼런스로 저장해요.</p>
@@ -155,14 +148,12 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
         </p>
         {err && <p className="flash bad">{err}</p>}
       </section>
+  )
 
-      {notionReady && <NotionIdeas eps={eps} onImported={load} />}
-
-      {card && <QueueBox eps={eps} aiReady={aiReady} onChange={load} />}
-
+  const listBox = (
       <section className="card">
         <div className="card-head">
-          <h2>{card ? '작업 보드' : '소재 목록'}</h2>
+          <h2>{card ? '내 카드뉴스' : '내 인스타툰'}</h2>
           {card && eps && eps.length > 0 && (
             <div className="seg mini" role="group" aria-label="보기">
               <button type="button" className={view === 'board' ? 'on' : ''} onClick={() => setView('board')}>
@@ -225,10 +216,10 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
           </div>
         )}
 
-        {eps && eps.length === 0 && card && <p className="muted small">아직 카드뉴스가 없어요. 위에 메모를 남기거나 소재 찾기의 AI 소식에서 골라 보세요.</p>}
+        {eps && eps.length === 0 && card && <p className="muted small">아직 만든 카드뉴스가 없어요. 위에 주제를 한 줄 적고 ‘카드뉴스 만들기’를 눌러 보세요.</p>}
         {eps && eps.length === 0 && !card && (
           <div className="empty-box">
-            <p className="muted small">아직 소재가 없어요. 위에 첫 메모를 남기거나 예시로 흐름을 체험해 보세요.</p>
+            <p className="muted small">아직 만든 인스타툰이 없어요. 위에 있었던 일을 적고 ‘인스타툰 만들기’를 눌러 보세요. 단계를 하나씩 따라가 보고 싶다면 예시로 체험할 수 있어요.</p>
             <button type="button" className="btn" disabled={busy} onClick={() => save(SAMPLE, { isSample: true, title: `[샘플] ${SAMPLE.slice(0, 22)}…`, titleIsAuto: false })}>
               예시로 체험하기
             </button>
@@ -301,7 +292,9 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
           ))}
         </ul>}
       </section>
+  )
 
+  const refsBox = (
       <section className="card" id="refs">
         <div className="card-head">
           <h2>레퍼런스 보드</h2>
@@ -323,6 +316,39 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
           ))}
         </ul>
       </section>
+  )
+
+  return (
+    <>
+      <header className="sub-top">
+        <h1>{card ? 'AI 카드뉴스 작업' : '작업'}</h1>
+        <SaveIndicator />
+      </header>
+
+      {card ? (
+        <>
+          <QuickMake key="card" aiReady={aiReady} imageReady={imageReady} onChange={load} />
+          <HomeFold id="ideas" title="주제가 없다면" desc="AI가 오늘 소식·내 자료에서 주제를 골라 드려요">
+            <CarouselMaker refs={refs} aiReady={aiReady} onChange={load} />
+          </HomeFold>
+          {listBox}
+          <HomeFold id="more" title="더 많은 도구" desc="메모·링크 저장 · 여러 편 예약 · 매일 자동 · 참고 게시물 모음" openOnHash="#refs">
+            {memoBox}
+            <QueueBox eps={eps} aiReady={aiReady} onChange={load} />
+            {refsBox}
+          </HomeFold>
+        </>
+      ) : (
+        <>
+          <QuickMake key="toon" kind="toon" aiReady={aiReady} imageReady={imageReady} onChange={load} />
+          {listBox}
+          <HomeFold id="toon-more" title="더 많은 도구" desc="메모·링크 저장 · 노션 아이디어 · 참고 게시물 모음" openOnHash="#refs">
+            {memoBox}
+            {notionReady && <NotionIdeas eps={eps} onImported={load} />}
+            {refsBox}
+          </HomeFold>
+        </>
+      )}
 
       {openRef && (
         <RefDetail
@@ -416,5 +442,38 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, channel = 't
         </Modal>
       )}
     </>
+  )
+}
+
+/** 첫 화면에서 접어 두는 묶음. 펼친 상태는 이 브라우저에 기억한다 */
+function HomeFold({ id, title, desc, openOnHash, children }: { id: string; title: string; desc: string; openOnHash?: string; children: ReactNode }) {
+  const key = `home-fold-${id}`
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const byHash = () => !!openOnHash && location.hash === openOnHash
+    setOpen(localStorage.getItem(key) === '1' || byHash())
+    const onHash = () => byHash() && setOpen(true)
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [key, openOnHash])
+  return (
+    <details
+      className="home-fold"
+      open={open}
+      onToggle={(e) => {
+        const o = e.currentTarget.open
+        setOpen(o)
+        try {
+          localStorage.setItem(key, o ? '1' : '0')
+        } catch {
+          /* 기억 못 해도 동작 */
+        }
+      }}
+    >
+      <summary>
+        <b>{title}</b> <span className="muted small">{desc}</span>
+      </summary>
+      <div className="home-fold-body">{children}</div>
+    </details>
   )
 }

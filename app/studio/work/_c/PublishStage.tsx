@@ -13,6 +13,7 @@ import { buildPublishZip, buildTextDraftZip, checkSlides, finalCaption, type Pac
 import { METRIC_KEYS, type Metric, type MetricKey, type Publication, type Slide } from '@/lib/work/types'
 import { AssetImage, CopyButton, Field, FilePick, ListField, Modal, Notice } from './ui'
 import GenBox from './GenBox'
+import CardResult from './CardResult'
 import { hashText } from './SourceStage'
 import { useWS } from './Workspace'
 
@@ -83,6 +84,13 @@ export default function PublishStage() {
 
   return (
     <div className="stack">
+      {slides.some((s) => s.assetId && s.isFinalImage) && (
+        <section className="card">
+          <h2>완성본</h2>
+          <p className="muted small">이미지를 받아 인스타에 올리고, 아래 글을 복사해 붙여넣으면 끝이에요. 순서나 글을 바꾸려면 아래에서 고치세요.</p>
+          <CardResult title={ep.title} slides={slides} caption={caption} />
+        </section>
+      )}
       <section className="card">
         <div className="card-head">
           <h2>슬라이드 (게시 이미지)</h2>
