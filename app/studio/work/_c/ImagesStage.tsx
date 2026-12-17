@@ -22,6 +22,7 @@ import type { Panel } from '@/lib/work/types'
 import { AssetImage, CopyButton, FilePick, Lightbox, Modal, Notice } from './ui'
 import { useWS } from './Workspace'
 import ToonBox from './ToonBox'
+import PhotoBox from './PhotoBox'
 
 export default function ImagesStage() {
   const ws = useWS()
@@ -47,6 +48,7 @@ export default function ImagesStage() {
           !ws.settings.referenceAssetIds.length && <Notice kind="warn">캐릭터 레퍼런스가 아직 등록 전이에요. 설정에서 등록하면 Gemini가 그 얼굴·그림체를 따라 그려요(최대 4장 사용).</Notice>
         )}
         {!confirmed && <Notice>콘티 확정 전이에요. 첨부는 가능하지만 확정 후 작업을 권해요.</Notice>}
+        {ep.contentType === 'cardnews' && b.panels.length > 0 && <PhotoBox />}
         {ep.contentType === 'cardnews' && canRender(designOfEp(ep, ws.settings)) && <RenderBox />}
         {ep.contentType !== 'cardnews' && ws.imageReady && <BatchGen />}
         {ep.contentType !== 'cardnews' && <ToonBox />}

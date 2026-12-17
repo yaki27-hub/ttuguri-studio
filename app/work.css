@@ -737,3 +737,8 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12p
 /* 390px 가로 넘침 (P0 점검 중 발견한 기존 문제): 긴 블록 버튼은 줄바꿈, 숨김 legend는 fieldset 안에 묶는다 */
 .btn.block { white-space: normal; height: auto; min-height: 38px; padding-block: 8px; line-height: 1.35; }
 fieldset:has(> legend.sr-only) { position: relative; min-width: 0; }
+
+/* 원본 사진 가져오기 */
+.photo-box .chips { margin-top: 8px; }
+.photo-box input.grow { flex: 1 1 220px; min-width: 0; }
+.photo-box input.grow, .photo-box select { height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; font-size: 14px; }

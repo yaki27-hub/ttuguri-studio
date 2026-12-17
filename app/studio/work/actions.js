@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/auth';
 import { generateJSON, generateImage } from '@/lib/ai';
 import { listEpisodes, createEpisode, appendText, getPageText, getEpisode, trashPage, P, title, num, status, select } from '@/lib/notion';
 import { fetchArticle } from '@/lib/article';
+import { fetchPhoto } from '@/lib/photo';
 
 /**
  * 작업실 초안 생성. 프롬프트는 브라우저의 설정·원문으로 만든다(수동 복사용과 동일).
@@ -89,6 +90,16 @@ export async function readArticle(url) {
     return { article: await fetchArticle(String(url || '')) };
   } catch (e) {
     return { error: e.name === 'TimeoutError' ? '기사 페이지가 15초 안에 열리지 않았어요. 본문을 붙여넣어 주세요.' : e.message };
+  }
+}
+
+/** 원본 사진 가져오기 (사진 주소 또는 기사 주소의 대표 사진). 브라우저가 받아서 장에 첨부한다 */
+export async function readPhoto(url) {
+  await requireAuth();
+  try {
+    return { photo: await fetchPhoto(String(url || '')) };
+  } catch (e) {
+    return { error: e.name === 'TimeoutError' ? '15초 안에 받지 못했어요. 사진을 직접 받아 첨부해 주세요.' : e.code === 'ENOTFOUND' ? '주소를 찾을 수 없어요.' : e.message };
   }
 }
 
