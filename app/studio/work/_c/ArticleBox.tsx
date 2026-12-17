@@ -9,6 +9,12 @@ import { readArticle } from '../actions'
 import GenBox from './GenBox'
 import { Notice } from './ui'
 import { useWS } from './Workspace'
+import { useEpRefs } from './useEpRefs'
+import { refArticles } from '@/lib/work/reflab'
+import { updateReference } from '@/lib/work/refs'
+import { translationText, type Translation } from '@/lib/work/translated'
+import { translateIgUrl } from '../similar'
+import type { Reference } from '@/lib/work/types'
 
 const hashText = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 0)
 const isGoogleNews = (u: string) => /^https?:\/\/news\.google\.com\//.test(u)
@@ -62,6 +68,32 @@ export default function ArticleBox() {
   }
 
   const factCount = ep.facts.filter((f) => f.quote).length
+  const { refs, reload } = useEpRefs(ep)
+
+  /** 연결된 레퍼런스 게시물 내용을 기사로 넣는다 (slides: 장별 이미지 글자까지 Gemini로 읽기) */
+  async function addRef(r: Reference, slides: boolean) {
+    const key = `ref:${r.id}`
+    setBusy(key)
+    setErr((x) => ({ ...x, [key]: '' }))
+    try {
+      let ref = r
+      if (slides) {
+        const res = await translateIgUrl(r.url, r.account, 'card')
+        if (res.error || !('post' in res) || !res.post) throw new Error(res.error || '게시물을 읽지 못했어요.')
+        const t = res as Translation
+        if (!t.read) throw new Error(t.readError || '이미지 속 글자를 읽지 못했어요.')
+        ref = await updateReference({ ...r, slidesText: translationText(t), caption: r.caption || t.post.caption })
+        reload()
+      }
+      const add = refArticles(ref).articles ?? []
+      if (!add.length) throw new Error('이 레퍼런스에는 캡션도 장별 글자도 없어요.')
+      save([...arts.filter((a) => a.url !== r.url), ...add])
+    } catch (e) {
+      setErr((x) => ({ ...x, [key]: (e as Error).message }))
+    } finally {
+      setBusy('')
+    }
+  }
 
   return (
     <section className="card article-box">
@@ -72,6 +104,37 @@ export default function ArticleBox() {
         </span>
       </div>
       <p className="muted small">제목만 보고 쓰면 내용이 비어요. 기사 본문을 가져와 번역·정리한 사실로만 장을 구성해요.</p>
+
+      {refs.length > 0 && (
+        <ul className="art-links">
+          {refs.map((r) => {
+            const added = arts.find((a) => a.url === r.url)
+            const full = !!r.slidesText && added?.text === r.slidesText.slice(0, 20000)
+            return (
+              <li key={r.id}>
+                <div className="art-link-row">
+                  <span className="clamp small">
+                    📌 레퍼런스 @{r.account} · {r.caption.split('\n')[0] || r.url}
+                  </span>
+                  {!full && (
+                    <button type="button" className="btn small" disabled={!!busy || (!!added && !r.slidesText)} onClick={() => addRef(r, false)}>
+                      {r.slidesText ? '읽은 장별 글자 넣기' : added ? '캡션 넣음 ✓' : '캡션 넣기'}
+                    </button>
+                  )}
+                  {r.platform === 'instagram' && !r.slidesText && (
+                    <button type="button" className="btn small primary" disabled={!!busy} onClick={() => addRef(r, true)}>
+                      {busy === `ref:${r.id}` ? '장별로 읽는 중…' : '장별 글자까지 읽기 (Gemini)'}
+                    </button>
+                  )}
+                  {full && <span className="tag good">장별 글자 넣음 ✓</span>}
+                </div>
+                {err[`ref:${r.id}`] && <p className="small warn-text">{err[`ref:${r.id}`]}</p>}
+              </li>
+            )
+          })}
+          <li className="hint">캡션만으로는 장마다 무슨 내용인지 몰라요. ‘장별 글자까지 읽기’는 게시물 이미지를 Gemini로 한 번 읽어요(이미지 장 수만큼, 소액 비용). 넣은 뒤 아래 ② 사실 정리를 하면 장 구성이 그 내용으로 써져요.</li>
+        </ul>
+      )}
 
       {links.length > 0 && (
         <ul className="art-links">

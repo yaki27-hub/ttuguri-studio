@@ -16,7 +16,7 @@ import { ParseError } from './prompts'
 import { defaultCardNews } from './repo'
 import { brandOf, designOf, isDark, seriesBlock, usesBrand } from './cardDesign'
 import type { PanelDraftItem } from './repo'
-import type { CharacterSettings, Episode, ImageMemo, Panel, Slide } from './types'
+import type { CharacterSettings, Episode, ImageMemo, Panel, Reference, Slide } from './types'
 
 export const CARD_MIN = 3
 export const CARD_MAX = 10
@@ -191,7 +191,7 @@ function sourceOf(ep: Episode) {
       [
         '사실 사용 규칙:',
         ...((ep.articles ?? []).some((a) => a.from === 'instagram')
-          ? ['- 해외 인스타 게시물에서 온 내용이다. 그 게시물의 장 구성·문장·예시를 그대로 옮기지 말고, 사실만 가져와 새로 구성한다.']
+          ? ['- 해외 인스타 게시물에서 온 내용이다. 그 게시물의 문장·농담을 그대로 번역해 옮기지 말고, 사실(무엇이 어떻게 했는지)만 가져와 한국 독자에게 맞게 새로 쓴다. 출처 계정은 source에 적는다.']
           : []),
         '- 본문 장은 [확인] 사실로 채운다. 숫자·날짜·제품명·요금제 이름은 사실에 적힌 그대로.',
         '- [주장·추정]은 "~라고 밝혔다/주장했다"처럼 누가 한 말인지 붙여서만 쓴다.',
@@ -267,14 +267,36 @@ export function parseArticleFacts(raw: unknown): ArticleFactsOut {
   return out
 }
 
-export function cardsPrompt(ep: Episode, s: CharacterSettings, count: number, locked: Panel[], all: Panel[]) {
+/** 연결된 레퍼런스의 뜯어보기 → 장 구성에 빌려 쓸 틀 */
+export function refGuide(refs: Reference[] = []) {
+  const rs = refs.filter((r) => r.breakdown && (r.breakdown.formula || r.breakdown.flow.length || r.breakdown.hook))
+  if (!rs.length) return ''
+  return [
+    '[참고 게시물의 틀 — 흐름·후킹 방식·마무리 방식만 빌린다]',
+    ...rs.map((r) => {
+      const b = r.breakdown!
+      return [
+        `@${r.account}${r.likes !== undefined ? ` (좋아요 ${r.likes.toLocaleString()})` : ''}`,
+        b.hook && `- 후킹: ${b.hook}`,
+        b.flow.length && `- 장 흐름:\n${b.flow.map((x) => `  ${x}`).join('\n')}`,
+        b.why && `- 반응 이유: ${b.why}`,
+        b.formula && `- 틀: ${b.formula}`,
+      ]
+        .filter(Boolean)
+        .join('\n')
+    }),
+    '틀 사용 규칙: 표지 후킹 방식, 장 순서의 역할(예: 모순 제시 → 관찰 디테일 → 공감 키워드 → 질문), 마무리 질문 방식을 위 틀에 맞춘다. 장 수가 다르면 역할을 합치거나 나눈다. 반응 이유가 살아나게 쓴다. 단 문장·농담·예시는 그대로 옮기지 않고, 내용은 위 원문·사실에서만 가져온다. 틀이 아래 디자인 흐름과 부딪히면 틀의 장 역할을 우선하고 글자 수·형식은 디자인 지시를 따른다.',
+  ].join('\n')
+}
+
+export function cardsPrompt(ep: Episode, s: CharacterSettings, count: number, locked: Panel[], all: Panel[], refs: Reference[] = []) {
   return `${cardSystem(s)}
 
 [작업: 카드뉴스 ${count}장 구성]
 인스타그램 카드뉴스(4:5, 1080×1350)다. ${cardStyleOf(ep) === 'story' ? '끝까지 넘겨 읽고 저장하게 만드는 게 목표다.' : '정보를 주고 저장하게 만드는 게 목표다.'} 만화 콘티가 아니므로 인물·대사는 쓰지 않는다.
 
 ${sourceOf(ep)}
-
+${refGuide(refs) ? `\n${refGuide(refs)}\n` : ''}
 ${cardStyleOf(ep) === 'story' ? storyGuide(count) : limitGuide(count)}
 ${designGuide(s, cardStyleOf(ep), count)}
 - 원문 메모에 없는 수치·통계·제도·법은 지어내지 마. 일반 상식이라도 확인이 필요하면 check에 "확인 필요: …"로 적어.

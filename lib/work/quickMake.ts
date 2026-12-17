@@ -2,9 +2,7 @@
  * 한 번에 만들기 (카드뉴스): 주제·링크 한 줄 → 기사 읽기 → 내용 정리 → 장 구성 → 그림 → 캡션 → 완성본 PNG.
  * 앞 단계는 대기 목록의 draftQueued 를 그대로 쓰고, 마지막에 완성본만 붙인다.
  */
-import { categoryOf } from './cardCategory'
-import { cardSettings } from './cards'
-import { brandOf, designOf } from './cardDesign'
+import { renderCtxOf } from './cardSync'
 import { applyRendered, canRender, renderCards } from './cardRender'
 import { draftQueued, type QueueOptions } from './queue'
 import {
@@ -16,7 +14,7 @@ import { cutGenPrompt } from './imagegen'
 import { aiImageFile, referencePayload } from './imageRefs'
 import { panelsPrompt, parsePanelsDoc, parsePublish, publishPrompt } from './prompts'
 import { shotPlan } from './shots'
-import { renderToon } from './toonRender'
+import { applyToon, renderToon, toonOf } from './toonRender'
 import type { Episode, Format, ImageMemo, Shot, Slide } from './types'
 
 export const QUICK_STEPS = ['기사 읽기', '내용 정리', '장 구성', '그림 그리기', '캡션 쓰기', '완성본 만들기']
@@ -37,19 +35,17 @@ export interface FinishResult {
   overflow: number
 }
 
-/** 장 구성이 있는 편의 완성본 PNG를 만들어 게시 슬라이드에 붙인다. 그릴 수 없는 디자인이면 undefined */
+/** 장 구성이 있는 편의 완성본 PNG를 만들어 게시 슬라이드에 붙인다. 그릴 수 없는 디자인이면 undefined (작업 화면의 '완성본 PNG 만들기'와 같다) */
 export async function finishCard(id: string): Promise<FinishResult | undefined> {
-  const cn = cardSettings(await getSettings())
-  const design = designOf(cn)
-  if (!canRender(design)) return
   const b = await getBundle(id)
   if (!b?.panels.length) return
+  const ctx = renderCtxOf(b.episode, await getSettings())
+  if (!canRender(ctx.design)) return
   const todo = b.panels.filter((p) => !(p.assetIsFinal && p.assetId))
-  const cat = categoryOf(b.episode.cardCategory)
-  const out = await renderCards(design, todo, brandOf(cn).series, b.panels, cat && { text: cat.label, color: cat.color })
+  const out = await renderCards(ctx, todo, b.panels)
   const slides = await applyRendered(id, b.panels, b.slides, out)
   await patchEpisode(id, { stage: 'publish' })
-  return { slides, overflow: out.filter((r) => r.overflow).length }
+  return { slides, overflow: out.filter((r) => r.overflow || (r.notes ?? []).length).length }
 }
 
 export interface QuickResult {
@@ -92,20 +88,19 @@ export const hasCheckNote = (note: string) => !!note.replace(/^\s*근거\s*((?:F
 
 /* ───────── 인스타툰 한 번에 만들기 ───────── */
 
-export const TOON_STEPS = ['콘티 짜기', '그림 그리기', '캡션 쓰기', '완성본 만들기']
+export const TOON_STEPS = ['콘티 짜기', '그림 그리기', '완성본 만들기', '캡션 쓰기']
 const MAX_REFS = 4
 
-/** 컷이 있는 편의 완성본(그림 + 제목·대사·자막)을 만들어 게시 슬라이드에 붙인다 */
+/** 컷이 있는 편의 게시용 PNG(그림 + 대사)를 인스타툰 템플릿으로 만들어 게시 슬라이드에 붙인다 (작업 화면의 '게시용 PNG 만들기'와 같다) */
 export async function finishToon(id: string): Promise<FinishResult | undefined> {
-  const settings = await getSettings()
   const b = await getBundle(id)
   if (!b?.panels.length) return
-  // 그림이 없는 컷은 글자만 얹어도 쓸 수 없으니 그리지 않는다. 최종 이미지가 붙은 컷은 그대로 쓴다
-  const todo = b.panels.filter((p) => p.assetId && !p.assetIsFinal)
-  const out = await renderToon({ ep: b.episode, panels: todo, all: b.panels, settings, memo: imageMemoOf(b.episode, settings) })
-  const slides = await applyRendered(id, b.panels, b.slides, out)
+  const panels = [...b.panels].sort((x, y) => x.order - y.order)
+  const t = toonOf(b.episode)
+  const { out } = await renderToon(panels, t)
+  const slides = await applyToon(id, panels, b.slides, t, out)
   await patchEpisode(id, { stage: 'publish' })
-  return { slides, overflow: out.filter((r) => r.overflow).length }
+  return { slides, overflow: out.filter((r) => r.notes.length).length }
 }
 
 /**
@@ -167,9 +162,14 @@ export async function quickToon(id: string, onStep: (step: number, detail: strin
     }
     if (!opts.images) notes.push('그림을 만들 수 없는 상태라 콘티와 캡션만 만들었어요')
 
-    // ③ 캡션·해시태그·대체텍스트 (캡션이 비어 있을 때만)
+    // ③ 게시용 PNG: 그림에 대사를 넣는다 (게시 슬라이드도 여기서 맞춰진다)
+    onStep(2, '완성본 만드는 중')
+    const finish = await finishToon(id)
+    b = (await getBundle(id))!
+
+    // ④ 캡션·해시태그 (캡션이 비어 있을 때만). 대체텍스트는 완성본을 만들 때 컷 내용으로 이미 들어갔다
     if (!b.publication?.caption) {
-      onStep(2, '캡션 쓰는 중')
+      onStep(3, '캡션 쓰는 중')
       let slides = b.slides
       if (!slides.length) {
         slides = b.panels.map((p, i) => newSlide(id, i + 1, 'content', [p.id]))
@@ -181,14 +181,9 @@ export async function quickToon(id: string, onStep: (step: number, detail: strin
         const o = parsePublish(r.output, slides.map((x) => x.id))
         const pub = b.publication ?? newPublication(id, ep.panelsRevision)
         await savePublication({ ...pub, caption: o.caption, question: o.question, includeQuestion: !!o.question && pub.includeQuestion, hashtags: o.hashtags })
-        const alt = new Map(o.slides.map((x) => [x.slideId, x.altText]))
-        await saveSlides(id, slides.map((x) => (alt.has(x.id) ? { ...x, altText: alt.get(x.id)! } : x)))
       }
     }
 
-    // ④ 완성본: 그림 위에 제목·대사·자막
-    onStep(3, '완성본 만드는 중')
-    const finish = await finishToon(id)
     return { episode: ep, finish, note: notes.join(' · ') || undefined }
   } catch (e) {
     return { episode: ep, problem: [...notes, (e as Error).message].join(' · ') }

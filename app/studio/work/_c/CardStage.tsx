@@ -8,11 +8,14 @@ import {
   toDraftItem, type CardOp, type CardsDoc,
 } from '@/lib/work/cards'
 import { fmtDateTime } from '@/lib/work/format'
-import { designOf, isDark } from '@/lib/work/cardDesign'
-import type { Episode, Panel } from '@/lib/work/types'
+import { CARD_DESIGN_LABEL, EPISODE_DESIGNS, designOf, isDark } from '@/lib/work/cardDesign'
+import type { CardDesign, Episode, Panel } from '@/lib/work/types'
 import { CopyButton, Field, Notice } from './ui'
 import GenBox from './GenBox'
 import { useWS } from './Workspace'
+import { useEpRefs } from './useEpRefs'
+import CardTypoEditor from './CardTypoEditor'
+import CardTitlePicker from './CardTitlePicker'
 
 /** 카드뉴스 2단계: 장 구성 (인스타툰의 콘티 자리) */
 export default function CardStage() {
@@ -25,6 +28,8 @@ export default function CardStage() {
   const over = cards.map((p, i) => overLimits(p, i, cards.length, style)).filter((x) => x.length).length
   const checks = cards.filter((p) => needsCheck(p.adaptationNotes)).length
   const read = ep.facts.some((f) => f.quote)
+  const { refs } = useEpRefs(ep)
+  const refWithBreakdown = refs.filter((r) => r.breakdown?.formula || r.breakdown?.flow.length)
 
   const move = (from: number, to: number) => {
     if (to < 0 || to >= cards.length) return
@@ -64,7 +69,25 @@ export default function CardStage() {
             </button>
           </Notice>
         )}
+        {refs.length > 0 &&
+          (refWithBreakdown.length ? (
+            <p className="hint">📌 장 구성에 참고 게시물 틀을 써요: {refWithBreakdown.map((r) => `@${r.account} — ${r.breakdown!.formula || '장 흐름'}`).join(' · ')}</p>
+          ) : (
+            <p className="hint">연결된 레퍼런스(@{refs.map((r) => r.account).join(', @')})를 아직 뜯어보지 않았어요. 레퍼런스 보드에서 ① 뜯어보기를 저장하면 그 틀(장 흐름·후킹·마무리)이 장 구성에 들어가요.</p>
+          ))}
         <Field label="작업 제목" single value={ep.title} onChange={(v) => ws.editEp({ title: v, titleIsAuto: false })} />
+        <div className="field">
+          <label htmlFor="card-tpl">템플릿</label>
+          <select id="card-tpl" value={ep.cardDesign ?? ''} onChange={(e) => ws.editEp({ cardDesign: (e.target.value || undefined) as CardDesign | undefined })}>
+            <option value="">설정 템플릿 ({CARD_DESIGN_LABEL[designOf(cardSettings(ws.settings))].split(' (')[0]})</option>
+            {EPISODE_DESIGNS.map((d) => (
+              <option key={d} value={d}>
+                {CARD_DESIGN_LABEL[d]}
+              </option>
+            ))}
+          </select>
+          <p className="hint">템플릿을 바꿔도 장 글·사진은 그대로예요. 완성본 PNG만 ‘다시 필요’가 돼요. 동물 템플릿은 사이트에서 PNG로 만들고 피그마 내보내기는 쓰지 않아요.</p>
+        </div>
         <div className="field">
           <label htmlFor="card-cat">카테고리 (표지 라벨)</label>
           <select id="card-cat" value={ep.cardCategory ?? ''} onChange={(e) => ws.editEp({ cardCategory: isCategory(e.target.value) ? e.target.value : undefined })}>
@@ -128,7 +151,7 @@ export default function CardStage() {
           targetIds={cards.map((p) => p.id)}
           operation="장 구성 초안"
           compact={cards.length > 0}
-          buildPrompt={() => cardsPrompt(ep, ws.settings, target, cards.filter((p) => p.locked), cards)}
+          buildPrompt={() => cardsPrompt(ep, ws.settings, target, cards.filter((p) => p.locked), cards, refs)}
           parse={(raw) => parseCards(raw, { range: [CARD_MIN, CARD_MAX] })}
           getBase={() => ep.panelsRevision}
           preview={(doc) => <CardsPreview items={doc.items} style={style} />}
@@ -200,10 +223,12 @@ function CardEditor({ p, i, count, onMove }: { p: Panel; i: number; count: numbe
   const story = style === 'story'
   const L = limitsOf(style)[role]
   const F = CARD_FIELD_LABEL[role]
-  const seodang = isDark(cardSettings(ws.settings))
-  const mint = designOf(cardSettings(ws.settings)) === 'mint'
+  // 편에서 동물 템플릿을 고르면 설정 디자인(민트·어두운 판)의 칸 안내는 쓰지 않는다
+  const own = !!ep.cardDesign
+  const seodang = !own && isDark(cardSettings(ws.settings))
+  const mint = !own && designOf(cardSettings(ws.settings)) === 'mint'
   // 아래 해시태그 줄을 쓰는 디자인 (어쩌다 발견 어두운 판·민트)
-  const eoj = mint || designOf(cardSettings(ws.settings)) === 'eojjeoda'
+  const eoj = mint || (!own && designOf(cardSettings(ws.settings)) === 'eojjeoda')
   const [op, setOp] = useState<CardOp>()
   const [request, setRequest] = useState('')
   const [history, setHistory] = useState(false)
@@ -245,7 +270,12 @@ function CardEditor({ p, i, count, onMove }: { p: Panel; i: number; count: numbe
             onChange={(v) => edit({ dialogue: v })}
           />
         )}
-        <Field label={F.headline} value={p.scene} readOnly={p.locked} rows={1} onChange={(v) => edit({ scene: v })} className="wide dialogue" hint={<Count v={p.scene} max={L.headline} />} />
+        {role === 'cover' && (
+          <div className="wide">
+            <CardTitlePicker cover={p} />
+          </div>
+        )}
+        <Field label={F.headline} value={p.scene} readOnly={p.locked} rows={1} onChange={(v) => edit({ scene: v })} className="wide dialogue" hint={<>{<Count v={p.scene} max={L.headline} />} · Enter로 줄바꿈</>} />
         <Field label={story && role !== 'cover' ? `${F.body} (문단은 빈 줄로)` : F.body} value={p.narration} readOnly={p.locked} rows={story && role !== 'cover' ? 6 : 2} onChange={(v) => edit({ narration: v })} className="wide" hint={<Count v={p.narration} max={L.body} />} />
         <Field
           label={mint ? '제목 강조 (세이지 형광펜으로 칠할 부분, 선택)' : seodang ? '제목 강조 단어 (청록색으로 칠할 부분)' : '강조 한 줄 (선택)'}
@@ -255,9 +285,12 @@ function CardEditor({ p, i, count, onMove }: { p: Panel; i: number; count: numbe
           onChange={(v) => edit({ direction: v })}
           hint={seodang && p.direction.trim() && !p.scene.includes(p.direction.trim()) ? '제목에 똑같이 들어 있어야 칠해져요.' : <Count v={p.direction} max={L.highlight} />}
         />
-        {story && <Field label="출처 (예: Quanta Magazine)" single value={p.action} readOnly={p.locked} onChange={(v) => edit({ action: v })} />}
+        {(story || own) && <Field label={own ? '사진·출처 표기 (권리자 · 예: @계정명, 기관명)' : '출처 (예: Quanta Magazine)'} single value={p.action} readOnly={p.locked} onChange={(v) => edit({ action: v })} />}
         <Field label="이미지 메모" value={p.productionNotes} readOnly={p.locked} rows={1} onChange={(v) => edit({ productionNotes: v })} placeholder="이 장 문구에 맞는 그림 한 줄" />
         <Field label="확인 필요 (수치·제도·출처)" value={p.adaptationNotes} readOnly={p.locked} rows={1} onChange={(v) => edit({ adaptationNotes: v })} className="wide" placeholder="확인이 끝나면 비워 두세요" />
+        <div className="wide">
+          <CardTypoEditor p={p} i={i} />
+        </div>
       </div>
       {p.locked ? (
         <p className="hint">잠긴 장은 직접 편집과 생성 반영이 막혀요. 순서 변경은 가능해요.</p>

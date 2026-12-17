@@ -23,7 +23,10 @@ function refFacts(r: Reference) {
     metrics && `지표: ${metrics}`,
     r.tags.length ? `태그: ${r.tags.join(', ')}` : '',
     r.note && `작가 메모:\n${r.note}`,
-    r.caption && `원본 캡션:\n"""${r.caption.slice(0, 2000)}"""`,
+    // 장별 글자를 읽었으면 그것이 원본 내용이다 (캡션도 함께 들어 있음)
+    r.slidesText
+      ? `원본 게시물 내용 (장별 이미지 글자를 읽은 것):\n"""${r.slidesText.slice(0, 6000)}"""`
+      : r.caption && `원본 캡션:\n"""${r.caption.slice(0, 2000)}"""`,
   ]
     .filter(Boolean)
     .join('\n')
@@ -39,6 +42,7 @@ export function breakdownPrompt(r: Reference, seen: string) {
       seen.trim() && `작가가 본 컷별 내용:\n"""${seen.trim()}"""`,
       '규칙:',
       '- 주어진 내용에 없는 대사·장면을 지어내지 않는다. 모르면 "확인 필요"라고 쓴다.',
+      !r.slidesText && !seen.trim() && '- 지금은 캡션만 있다. 장별 내용을 알 수 없으면 flow 각 줄 끝에 "(캡션으로 추정)"을 붙인다.',
       '- hook: 첫 컷(첫 장)에서 스크롤을 멈추게 한 장치. 문구가 있으면 그 역할을 설명.',
       '- flow: 컷(장)마다 한 줄. "1컷: 역할 — 내용" 형태.',
       '- why: 사람들이 공감·저장·공유한 이유 1~3가지.',
@@ -101,10 +105,12 @@ function cardVariantsPrompt(r: Reference, s: CharacterSettings, recent: Episode[
       '규칙:',
       `- ${count}개. 서로 다른 주제로. 틀(장 흐름·후킹 방식·마무리 방식)은 유지하고 주제만 바꾼다.`,
       '- 원본의 문장·예시를 그대로 가져오지 않는다. 특정 캐릭터를 넣지 않는다.',
-      '- 직장인이 AI를 실제로 쓰는 상황이나 새 기능·소식 중심으로.',
-      '- premise: 이 카드뉴스가 알려 줄 내용 한두 문장. 확인되지 않은 수치·사실을 단정하지 않는다.',
+      '- 주제 분야는 레퍼런스와 같은 분야 안에서만 바꾼다. 예) 고양이의 이상한 습관 → 다른 동물(수달·까마귀·강아지 등)의 비슷한 습관·행동, AI 새 기능 소개 → 다른 AI 새 기능 소개. 레퍼런스와 상관없는 분야로 옮기지 않는다.',
+      '- 레퍼런스가 왜 반응을 얻었는지(감정·궁금증·공감 포인트)를 그대로 살린다. 예) "내 반려동물도 저래" 공감형이면 변주도 공감형.',
+      '- 실제로 찾아 확인할 수 있는 소재로. 지어낸 사례·수치·연구 금지. 실존 여부가 불확실하면 premise에 "~한 사례가 있는지 찾아보기"처럼 쓴다.',
+      '- premise: 어떤 소재를 찾아 무엇을 보여줄지 한두 문장. 확인되지 않은 사실을 단정하지 않는다.',
       '- hook: 표지 후킹 제목 (22자 안팎).',
-      '- question: 작가에게 묻는 질문 하나. 직접 써 봤는지, 확인한 출처가 있는지처럼 구체적으로.',
+      '- question: 작가에게 묻는 질문 하나. 이 소재로 본 실제 게시물·영상·기사가 있는지, 내 반려동물·주변에서 본 적 있는지처럼 구체적으로.',
     ]
       .filter(Boolean)
       .join('\n') +
@@ -196,4 +202,14 @@ export function originMix(eps: Episode[], days = 30) {
   const reach = recent.filter((e) => e.role === 'reach').length
   const convert = recent.filter((e) => e.role === 'convert').length
   return { total: recent.length, fromRef, own: recent.length - fromRef, reach, convert, noRole: recent.length - reach - convert }
+}
+
+/** 레퍼런스 게시물 → 새 카드뉴스 편의 '기사 읽기' 본문 (장별 글자가 있으면 그것, 없으면 캡션) */
+export function refArticles(r: Reference): Pick<Episode, 'articles'> {
+  const text = r.slidesText?.trim() || (r.caption.trim() && `[인스타 게시물] @${r.account}\n(장별 이미지 글자는 아직 읽지 않았어요. 캡션만 있어요.)\n\n[캡션 원문]\n${r.caption}`)
+  if (!text) return {}
+  const first = r.caption.split('\n').map((x) => x.trim()).find(Boolean) ?? `@${r.account} 게시물`
+  return {
+    articles: [{ id: uid(), url: r.url, title: first.slice(0, 80), site: `@${r.account}`, text: text.slice(0, 20000), from: 'instagram', addedAt: new Date().toISOString() }],
+  }
 }

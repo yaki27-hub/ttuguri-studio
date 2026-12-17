@@ -10,6 +10,7 @@ import { categoryMix, type CardCategory } from './cardCategory'
 import { parsePicks, pickCategory, pickMemo, pickSources } from './cardTopics'
 import { enqueue } from './queue'
 import { getSettings, listEpisodes } from './repo'
+import { makeCandidates } from './cardTitles'
 
 export interface DailyAutoConfig {
   on: boolean
@@ -108,7 +109,7 @@ export async function addDailyTopics(count: number, focus = true): Promise<numbe
       await enqueue(
         pickMemo(t, r.news, { askFacts: false }),
         src.slice(0, 3).map((n) => n.url),
-        { title: t.title.slice(0, 40), titleIsAuto: false, hookText: t.hook || undefined, cardCategory: pickCategory(t, r.news) },
+        { title: t.title.slice(0, 40), titleIsAuto: false, hookText: t.hook || undefined, titleCandidates: makeCandidates(t.hooks.length ? t.hooks : [t.hook], 'idea'), cardCategory: pickCategory(t, r.news) },
       )
       src.forEach((n) => usedUrls.add(n.url))
       added += 1

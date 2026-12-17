@@ -310,7 +310,7 @@ export async function savePanel(panel: Panel, operation: string, opts: { force?:
 }
 
 /** 잠금/이미지 연결 같은 비내용 필드 */
-export async function patchPanelMeta(id: string, patch: Partial<Pick<Panel, 'locked' | 'assetId' | 'assetIsFinal' | 'order'>>) {
+export async function patchPanelMeta(id: string, patch: Partial<Pick<Panel, 'locked' | 'assetId' | 'assetIsFinal' | 'order' | 'cardTypo'>>) {
   const d = await db()
   const cur = await d.get('panels', id)
   if (!cur) throw new Error('컷을 찾을 수 없습니다.')

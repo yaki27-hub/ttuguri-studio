@@ -6,6 +6,7 @@
  *  - 피그마에서 고친 글자 → 그 장의 제목·본문·대사 등 (이전 버전은 이력에 남김)
  *  - 게시 슬라이드 → 장 하나짜리 슬라이드는 새 이미지로, 슬라이드가 없으면 장마다 하나씩 만든다
  */
+import { nextAlt } from './cardSync'
 import { getEpisode, getSettings, newSlide, patchEpisode, patchPanelMeta, putAsset, saveSettings, saveSlides, savePanel } from './repo'
 import { db } from './db'
 import type { Episode, Panel, Slide, ToonLayout } from './types'
@@ -163,6 +164,17 @@ export async function applyImport(ep: Episode, plan: ImportPlan, slides: Slide[]
     const d = await db()
     const panels = (await d.getAllFromIndex('panels', 'episodeId', ep.id)).sort((a, b) => a.order - b.order)
     nextSlides = panels.map((p, i) => newSlide(ep.id, i + 1, 'content', [p.id], p.assetIsFinal ? p.assetId : undefined))
+  }
+  // 카드뉴스: 피그마에서 글을 고쳐 왔으면 자동으로 쓴 대체텍스트도 지금 글로 (직접 고친 것은 그대로). 피그마 완성본은 사이트 렌더 지문이 없다
+  if (ep.contentType === 'cardnews') {
+    const d = await db()
+    const panels = (await d.getAllFromIndex('panels', 'episodeId', ep.id)).sort((a, b) => a.order - b.order)
+    nextSlides = nextSlides.map((s) => {
+      const i = s.panelIds.length === 1 ? panels.findIndex((p) => p.id === s.panelIds[0]) : -1
+      if (i < 0) return s
+      const fresh = assetOf.has(panels[i].id) ? { renderKey: undefined } : {}
+      return { ...s, ...fresh, ...nextAlt(s, panels[i], i, panels.length) }
+    })
   }
   await saveSlides(ep.id, nextSlides)
 

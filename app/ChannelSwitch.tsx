@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation'
 import { CHANNELS, CHANNEL_COOKIE } from '@/lib/channel'
 
-/** 메뉴 맨 위: 뚜구리툰 / AI 카드뉴스 전환 (쿠키에 저장하고 화면을 다시 그린다) */
+/** 메뉴 맨 위: 뚜구리툰 / 어쩌다 발견(카드뉴스) 전환 (쿠키에 저장하고 화면을 다시 그린다) */
 export default function ChannelSwitch({ channel }: { channel: 'toon' | 'card' }) {
   const router = useRouter()
   return (

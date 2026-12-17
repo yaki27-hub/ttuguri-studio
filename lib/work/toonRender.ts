@@ -1,275 +1,332 @@
 /*
- * 인스타툰 완성본을 사이트 안에서 PNG로 그린다 — 피그마 없이 그림 위에 제목·대사·자막을 올린다.
- *
- * 배치는 피그마 플러그인 buildToonFeed(public/figma-plugin/code.js)를 따른다:
- *   왼쪽 위 워터마크 · 오른쪽 위 컷 번호 · 첫 컷 위쪽에 첫 화면 문구(제목) · 그 아래로 흰 말풍선.
- * 다른 점: 자동 완성본이라 손으로 옮길 수 없으니, 말풍선은 인물 위치(왼쪽·가운데·오른쪽)에 맞춰 놓고
- * 자막·내레이션은 아래쪽 반투명 상자로 내린다. 글꼴은 Pretendard 하나만 쓴다(웹에서 늘 불러올 수 있는 글꼴).
+ * 인스타툰 템플릿: 컷 그림 + 대사 자막을 사이트에서 바로 게시용 PNG로 (피그마 없이)
+ * - single (툰 1컷): 컷 한 장 = 게시 한 장. 그림 아래 흰 띠에 대사.
+ * - cuts (컷자막형): 컷 한 장 = 게시 한 장. 그림 위 아래쪽에 자막 상자. 릴스 프레임으로도 쓴다.
+ * - comic (툰 2~4컷): 컷 2~4개를 게시 한 장에. 2·3컷은 세로로, 4컷은 2×2.
+ * 그림은 다시 만들지 않는다. 대사·제목·글자 크기가 바뀌면 지문(renderKey)이 달라져 '다시 필요'가 된다.
  */
-import { figmaStyle } from './artGuide'
-import type { RenderedCard } from './cardRender'
-import { getAsset } from './repo'
-import type { CharacterSettings, Episode, ImageMemo, Panel } from './types'
+import { deleteAssetIfUnused, getAsset, putAsset, saveSlides } from './repo'
+import { hashText } from './cardSync'
+import type { Episode, Panel, Slide } from './types'
 
+export type ToonLayout = 'single' | 'cuts' | 'comic'
+export const TOON_LAYOUT_LABEL: Record<ToonLayout, string> = {
+  single: '툰 1컷 — 그림 + 아래 대사 띠',
+  cuts: '컷자막형 — 컷마다 한 장, 그림 위 자막',
+  comic: '툰 2~4컷 — 한 장에 모으기 (4컷은 2×2)',
+}
+export const TOON_LAYOUTS = Object.keys(TOON_LAYOUT_LABEL) as ToonLayout[]
+
+export interface ToonTemplate {
+  layout: ToonLayout
+  /** 맨 위 제목 줄 (없으면 안 넣음) */
+  header?: string
+  /** 대사 글자 크기 (px, 1080 기준) */
+  size?: number
+  /** 화자 이름을 붙일지 (여러 명이 말할 때 기본 on) */
+  names?: boolean
+}
+
+export const TOON_W = 1080
+export const TOON_H = 1350
+export const TOON_V = 1
 const FAMILY = '"Pretendard Variable", Pretendard, "Noto Sans KR", system-ui, sans-serif'
-const INK = '#1F1F24'
-const PAD = 88
-const MARK = { size: 44, color: '#6B5E4F', x: 80, y: 60, right: 1014 }
-const TITLE = { size: 120, min: 68, color: '#1F1A14', highlight: '#FF383C', line: 1.2, y: 150, stroke: 12 }
-const BUBBLE = { size: 44, min: 34, line: 1.36, padX: 34, padY: 22, radius: 40, gap: 18, stroke: 3 }
-const CAPTION = { size: 38, min: 30, line: 1.48, padX: 28, padY: 18, radius: 18, bottom: 64 }
+const T = { bg: '#FFFFFF', ink: '#1E1E1E', dim: '#6B6B6B', line: '#E6E2DA', box: 'rgba(255,255,255,0.94)' }
+const DEFAULT_SIZE: Record<ToonLayout, number> = { single: 58, cuts: 54, comic: 42 }
+export const toonSize = (t: ToonTemplate) => t.size ?? DEFAULT_SIZE[t.layout]
+
+/** 편에 고른 레이아웃이 없으면 형식에서 짐작한다 (single → 1컷, four → 2~4컷, captions → 컷자막형) */
+export function toonOf(ep: Pick<Episode, 'toonTemplate' | 'format'>): ToonTemplate {
+  if (ep.toonTemplate) return ep.toonTemplate
+  return { layout: ep.format === 'four' ? 'comic' : ep.format === 'captions' ? 'cuts' : 'single' }
+}
+
+/** 컷 하나의 자막 줄. 여러 명이 말하면 이름을 붙인다 */
+export function toonLines(p: Pick<Panel, 'cast' | 'dialogue' | 'narration'>, names?: boolean): string[] {
+  const said = (p.cast ?? []).filter((c) => c.dialogue.trim())
+  const multi = names ?? new Set(said.map((c) => c.name.trim())).size > 1
+  const out: string[] = []
+  if (p.narration?.trim()) out.push(p.narration.trim())
+  for (const c of said) out.push(multi && c.name.trim() ? `${c.name.trim()}: ${c.dialogue.trim()}` : c.dialogue.trim())
+  if (p.dialogue?.trim()) out.push(p.dialogue.trim())
+  return out
+}
+
+/** 게시 한 장에 들어가는 컷 묶음 */
+export function toonGroups(panels: Panel[], layout: ToonLayout): Panel[][] {
+  if (layout !== 'comic') return panels.map((p) => [p])
+  const out: Panel[][] = []
+  for (let i = 0; i < panels.length; i += 4) out.push(panels.slice(i, i + 4))
+  return out
+}
+
+export function toonKey(group: Panel[], t: ToonTemplate, page: number, pages: number) {
+  return 't' + hashText(JSON.stringify([TOON_V, t.layout, t.header ?? '', toonSize(t), t.names ?? null, page, pages, group.map((p) => [p.id, p.assetId ?? '', toonLines(p, t.names)])]))
+}
+
+export type ToonState = 'fresh' | 'stale' | 'missing'
+/** 게시 슬라이드가 지금 컷·대사·템플릿과 맞는지 (슬라이드 순서 = 묶음 순서) */
+export function toonStates(panels: Panel[], slides: Slide[], t: ToonTemplate): ToonState[] {
+  const groups = toonGroups(panels, t.layout)
+  const ss = [...slides].sort((a, b) => a.order - b.order)
+  return groups.map((g, i) => {
+    const s = ss[i]
+    if (!s?.assetId) return 'missing'
+    return s.renderKey === toonKey(g, t, i + 1, groups.length) ? 'fresh' : 'stale'
+  })
+}
+
+/* ───────── 그리기 ───────── */
 
 type Ctx = CanvasRenderingContext2D
 
-const font = (g: Ctx, weight: number, size: number) => {
-  g.font = `${weight} ${size}px ${FAMILY}`
-}
-
-/** 띄어쓰기 단위 줄바꿈 (한 단어가 폭보다 길면 글자 단위). 원문의 줄바꿈은 그대로 */
 function wrap(g: Ctx, text: string, width: number): string[] {
   const out: string[] = []
-  for (const raw of text.split('\n')) {
+  for (const para of text.split('\n')) {
     let line = ''
-    for (const word of raw.trim().split(/\s+/).filter(Boolean)) {
-      const next = line ? `${line} ${word}` : word
-      if (g.measureText(next).width <= width) {
-        line = next
-        continue
+    for (const word of para.split(/(\s+)/)) {
+      const next = line + word
+      if (g.measureText(next).width <= width || !line.trim()) {
+        // 한 단어가 너무 길면 글자 단위로 자른다
+        if (g.measureText(next).width > width && !line.trim()) {
+          for (const ch of word) {
+            if (g.measureText(line + ch).width > width && line) {
+              out.push(line)
+              line = ch
+            } else line += ch
+          }
+        } else line = next
+      } else {
+        out.push(line.trimEnd())
+        line = word.trimStart()
       }
-      if (line) out.push(line)
-      line = ''
-      let rest = word
-      while (g.measureText(rest).width > width && rest.length > 1) {
-        let k = rest.length - 1
-        while (k > 1 && g.measureText(rest.slice(0, k)).width > width) k--
-        out.push(rest.slice(0, k))
-        rest = rest.slice(k)
-      }
-      line = rest
     }
-    out.push(line)
+    out.push(line.trimEnd())
   }
   return out.filter((l, i, a) => l || (i > 0 && i < a.length - 1))
 }
 
-function baseline(g: Ctx, top: number, lineH: number) {
-  const m = g.measureText('가Ag')
-  const asc = m.fontBoundingBoxAscent ?? m.actualBoundingBoxAscent
-  const desc = m.fontBoundingBoxDescent ?? m.actualBoundingBoxDescent
-  return top + (lineH + asc - desc) / 2
-}
-
-function roundRect(g: Ctx, x: number, y: number, w: number, h: number, r: number) {
-  const rr = Math.min(r, h / 2, w / 2)
+function rr(g: Ctx, x: number, y: number, w: number, h: number, r: number) {
   g.beginPath()
-  g.moveTo(x + rr, y)
-  g.arcTo(x + w, y, x + w, y + h, rr)
-  g.arcTo(x + w, y + h, x, y + h, rr)
-  g.arcTo(x, y + h, x, y, rr)
-  g.arcTo(x, y, x + w, y, rr)
+  g.moveTo(x + r, y)
+  g.arcTo(x + w, y, x + w, y + h, r)
+  g.arcTo(x + w, y + h, x, y + h, r)
+  g.arcTo(x, y + h, x, y, r)
+  g.arcTo(x, y, x + w, y, r)
   g.closePath()
 }
 
-/** "[히터]랑 싸워야" → 글자 "히터랑 싸워야" + 강조 글자 위치 */
-function markup(s: string) {
-  const hot = new Set<number>()
-  let text = ''
-  let last = 0
-  for (const m of s.matchAll(/\[([^[\]\n]+)\]/g)) {
-    text += s.slice(last, m.index)
-    for (let k = 0; k < m[1].length; k++) hot.add(text.length + k)
-    text += m[1]
-    last = m.index! + m[0].length
-  }
-  return { text: text + s.slice(last), hot }
+async function bitmapOf(p: Panel) {
+  if (!p.assetId) return undefined
+  const a = await getAsset(p.assetId)
+  return a ? createImageBitmap(a.blob) : undefined
 }
 
-/** 제목: 가운데, 굵게, 흰 테두리. [단어]는 강조색. 두 줄을 넘으면 글자를 줄인다. 돌려주는 값: 높이 */
-function drawTitle(g: Ctx, raw: string, W: number, top: number) {
-  const { text, hot } = markup(raw.trim())
-  const width = W - PAD * 2
-  let size = TITLE.size
-  let lines: string[] = []
-  for (; size >= TITLE.min; size -= 6) {
-    font(g, 800, size)
-    lines = wrap(g, text, width)
-    if (lines.length <= 2) break
-  }
-  size = Math.max(size, TITLE.min)
-  font(g, 800, size)
-  const lineH = size * TITLE.line
-  g.textBaseline = 'alphabetic'
-  g.textAlign = 'left'
-  g.lineJoin = 'round'
-  let pos = 0
-  lines.forEach((line, i) => {
-    // 이 줄이 원문 어디에서 시작하는지 (강조 글자 위치를 맞추려고)
-    const at = text.indexOf(line, pos)
-    pos = at + line.length
-    const y = baseline(g, top + i * lineH, lineH)
-    let x = (W - g.measureText(line).width) / 2
-    g.strokeStyle = '#FFFFFF'
-    g.lineWidth = TITLE.stroke
-    g.strokeText(line, x, y)
-    for (let k = 0; k < line.length; k++) {
-      g.fillStyle = hot.has(at + k) ? TITLE.highlight : TITLE.color
-      g.fillText(line[k], x, y)
-      x += g.measureText(line.slice(0, k + 1)).width - g.measureText(line.slice(0, k)).width
-    }
-  })
-  return lines.length * lineH
-}
-
-interface Line {
-  text: string
-  align: 'left' | 'center' | 'right'
-}
-
-/** 한 컷에 올릴 글: 말풍선(인물 대사·기타 대사)과 아래 자막 */
-export function toonTexts(ep: Pick<Episode, 'format' | 'hookText'>, p: Panel, i: number) {
-  const spoken = (p.cast ?? []).filter((c) => c.dialogue.trim())
-  const bubbles: Line[] = spoken.map((c) => ({
-    // 말하는 사람이 둘 이상이면 누가 한 말인지 이름을 붙인다 (말풍선 꼬리가 없으므로)
-    text: spoken.length > 1 ? `${c.name || '인물'}: ${c.dialogue.trim()}` : c.dialogue.trim(),
-    align: c.position === 'left' ? 'left' : c.position === 'right' ? 'right' : 'center',
-  }))
-  if (p.dialogue.trim()) bubbles.push({ text: p.dialogue.trim(), align: 'center' })
-  const plainHook = (ep.hookText ?? '').replace(/\[([^[\]\n]+)\]/g, '$1').trim()
-  // 한컷에서 자막이 비어 있으면 첫 화면 문구를 그림 안 자막으로 쓴다 (피그마 내보내기와 같은 규칙)
-  const caption = p.narration.trim() || (ep.format === 'single' && i === 0 ? plainHook : '')
-  const title = i === 0 && ep.format !== 'single' ? (ep.hookText ?? '').trim() : ''
-  return { title, bubbles, caption }
-}
-
-/** 말풍선 묶음을 위에서 아래로. 돌려주는 값: 끝난 y */
-function drawBubbles(g: Ctx, list: Line[], W: number, top: number, size: number) {
-  const lineH = size * BUBBLE.line
-  let y = top
-  for (const b of list) {
-    font(g, 600, size)
-    const lines = wrap(g, b.text, W - PAD * 2 - BUBBLE.padX * 2)
-    const tw = Math.max(...lines.map((l) => g.measureText(l).width))
-    const w = tw + BUBBLE.padX * 2
-    const h = lines.length * lineH + BUBBLE.padY * 2
-    const x = b.align === 'left' ? PAD : b.align === 'right' ? W - PAD - w : (W - w) / 2
-    g.fillStyle = '#FFFFFF'
-    roundRect(g, x, y, w, h, BUBBLE.radius)
-    g.fill()
-    g.strokeStyle = INK
-    g.lineWidth = BUBBLE.stroke
-    g.stroke()
-    g.fillStyle = INK
+/** 그림을 칸에 꽉 차게 (가운데 기준으로 자름). 그림이 없으면 옅은 칸 + 안내 */
+function drawCut(g: Ctx, img: ImageBitmap | undefined, x: number, y: number, w: number, h: number, label: string) {
+  g.save()
+  rr(g, x, y, w, h, 18)
+  g.clip()
+  if (img) {
+    const k = Math.max(w / img.width, h / img.height)
+    const iw = img.width * k
+    const ih = img.height * k
+    g.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih)
+  } else {
+    g.fillStyle = '#F1EEE8'
+    g.fillRect(x, y, w, h)
+    g.fillStyle = T.dim
+    g.font = `500 28px ${FAMILY}`
     g.textAlign = 'center'
-    g.textBaseline = 'alphabetic'
-    lines.forEach((l, k) => g.fillText(l, x + w / 2, baseline(g, y + BUBBLE.padY + k * lineH, lineH)))
-    y += h + BUBBLE.gap
+    g.textBaseline = 'middle'
+    g.fillText(`${label} 그림 없음`, x + w / 2, y + h / 2)
   }
-  return y
+  g.restore()
+  g.strokeStyle = T.line
+  g.lineWidth = 2
+  rr(g, x, y, w, h, 18)
+  g.stroke()
 }
 
-/** 말풍선 묶음의 높이만 잰다 */
-function bubblesHeight(g: Ctx, list: Line[], W: number, size: number) {
-  font(g, 600, size)
-  return list.reduce((sum, b) => sum + wrap(g, b.text, W - PAD * 2 - BUBBLE.padX * 2).length * size * BUBBLE.line + BUBBLE.padY * 2 + BUBBLE.gap, 0)
+interface TextFit {
+  lines: string[]
+  size: number
+  lineH: number
 }
 
-/** 아래 자막 상자. 돌려주는 값: 줄 수 */
-function drawCaption(g: Ctx, text: string, W: number, H: number) {
-  let size = CAPTION.size
-  let lines: string[] = []
-  for (; size >= CAPTION.min; size -= 4) {
-    font(g, 500, size)
-    lines = wrap(g, text, W - PAD * 2 - CAPTION.padX * 2)
-    if (lines.length <= 3) break
+/** 칸 폭에 맞춰 줄바꿈하고, maxLines를 넘으면 0.92배씩 줄인다 (최소 min) */
+function fitText(g: Ctx, lines: string[], width: number, size: number, maxLines: number, min: number): TextFit & { over: boolean } {
+  let s = size
+  for (;;) {
+    g.font = `600 ${s}px ${FAMILY}`
+    const out = lines.flatMap((l) => wrap(g, l, width))
+    if (out.length <= maxLines || s <= min) return { lines: out, size: s, lineH: Math.round(s * 1.35), over: out.length > maxLines }
+    s = Math.max(min, Math.floor(s * 0.92))
   }
-  size = Math.max(size, CAPTION.min)
-  font(g, 500, size)
-  const lineH = size * CAPTION.line
-  const w = Math.max(...lines.map((l) => g.measureText(l).width)) + CAPTION.padX * 2
-  const h = lines.length * lineH + CAPTION.padY * 2
-  const x = (W - w) / 2
-  const y = H - CAPTION.bottom - h
-  g.fillStyle = 'rgba(255,255,255,0.86)'
-  roundRect(g, x, y, w, h, CAPTION.radius)
-  g.fill()
-  g.fillStyle = INK
+}
+
+function drawLines(g: Ctx, f: TextFit, cx: number, top: number) {
+  g.font = `600 ${f.size}px ${FAMILY}`
+  g.fillStyle = T.ink
   g.textAlign = 'center'
-  g.textBaseline = 'alphabetic'
-  lines.forEach((l, k) => g.fillText(l, W / 2, baseline(g, y + CAPTION.padY + k * lineH, lineH)))
-  return lines.length
+  g.textBaseline = 'top'
+  f.lines.forEach((l, i) => g.fillText(l, cx, top + i * f.lineH))
 }
 
-async function loadFonts(text: string) {
-  if (typeof document === 'undefined' || !document.fonts) return
-  await Promise.all([800, 700, 600, 500].map((w) => document.fonts.load(`${w} 32px ${FAMILY}`, text || '가').catch(() => [])))
+function header(g: Ctx, text: string | undefined) {
+  if (!text?.trim()) return 0
+  g.font = `800 44px ${FAMILY}`
+  g.fillStyle = T.ink
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  const t = wrap(g, text.trim(), TOON_W - 120)[0] ?? ''
+  g.fillText(t, TOON_W / 2, 70)
+  return 130
 }
 
-export interface ToonRenderInput {
-  ep: Pick<Episode, 'format' | 'hookText'>
-  /** 그릴 컷 */
-  panels: Panel[]
-  /** 그 편의 전체 컷 (컷 번호용) */
-  all: Panel[]
-  settings: CharacterSettings
-  memo: Pick<ImageMemo, 'ratio'>
+export interface RenderedToon {
+  panelIds: string[]
+  blob: Blob
+  renderKey: string
+  notes: string[]
 }
 
-/** 컷마다 그림 + 글자를 올린 PNG. overflow: 글이 그림의 절반 가까이를 덮은 컷 */
-export async function renderToon({ ep, panels, all, settings, memo }: ToonRenderInput): Promise<RenderedCard[]> {
-  const st = figmaStyle(settings)
-  const W = 1080
-  const H = memo.ratio === '1:1' ? 1080 : 1350
-  const n = all.length
-  await loadFonts(panels.map((p) => [p.narration, p.dialogue, ...(p.cast ?? []).map((c) => `${c.name}${c.dialogue}`)].join('')).join('') + (ep.hookText ?? '') + st.watermark + '0123456789/:')
-  const out: RenderedCard[] = []
-  for (const p of panels) {
-    const i = all.findIndex((x) => x.id === p.id)
-    const c = document.createElement('canvas')
-    c.width = W
-    c.height = H
-    const g = c.getContext('2d')!
-    g.fillStyle = '#FFFFFF'
-    g.fillRect(0, 0, W, H)
-    const a = p.assetId ? await getAsset(p.assetId) : undefined
-    if (a) {
-      try {
-        const img = await createImageBitmap(a.blob)
-        const s = Math.max(W / img.width, H / img.height)
-        g.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s)
-        img.close()
-      } catch {
-        /* 읽을 수 없는 그림은 흰 바탕으로 */
-      }
-    }
-
-    // 왼쪽 위 워터마크 · 오른쪽 위 컷 번호
-    font(g, 700, MARK.size)
-    g.fillStyle = MARK.color
-    g.textBaseline = 'alphabetic'
-    if (st.watermark) {
-      g.textAlign = 'left'
-      g.fillText(st.watermark, MARK.x, baseline(g, MARK.y, MARK.size * 1.2))
-    }
-    if (st.cutNumbers && n > 1) {
-      g.textAlign = 'right'
-      g.fillText(`${i + 1}/${n}`, MARK.right, baseline(g, MARK.y, MARK.size * 1.2))
-    }
-
-    const t = toonTexts(ep, p, i)
-    let y = TITLE.y
-    if (t.title) y += drawTitle(g, t.title, W, y) + 28
-    let overflow = false
-    if (t.bubbles.length) {
-      // 말풍선이 그림 절반을 넘겨 덮으면 글자를 줄여 본다
-      const room = H * 0.5 - y
-      let size = BUBBLE.size
-      while (size > BUBBLE.min && bubblesHeight(g, t.bubbles, W, size) > room) size -= 2
-      overflow = drawBubbles(g, t.bubbles, W, y, size) > H * 0.5 + BUBBLE.gap
-    }
-    if (t.caption && drawCaption(g, t.caption, W, H) > 3) overflow = true
-
-    const blob = await new Promise<Blob>((res, rej) => c.toBlob((x) => (x ? res(x) : rej(new Error('PNG를 만들지 못했어요.'))), 'image/png'))
-    out.push({ panelId: p.id, blob, overflow })
+async function fonts() {
+  try {
+    await Promise.all([document.fonts.load(`600 40px ${FAMILY}`), document.fonts.load(`800 44px ${FAMILY}`)])
+  } catch {
+    /* 글꼴을 못 받아도 시스템 글꼴로 그린다 */
   }
-  return out
+  return document.fonts.check(`600 40px Pretendard`)
+}
+
+async function renderGroup(group: Panel[], all: Panel[], t: ToonTemplate, page: number, pages: number): Promise<RenderedToon> {
+  const c = document.createElement('canvas')
+  c.width = TOON_W
+  c.height = TOON_H
+  const g = c.getContext('2d')!
+  g.fillStyle = T.bg
+  g.fillRect(0, 0, TOON_W, TOON_H)
+  const notes: string[] = []
+  const size = toonSize(t)
+  const cutNo = (p: Panel) => `컷 ${all.indexOf(p) + 1}`
+  const imgs = await Promise.all(group.map(bitmapOf))
+  const M = 48
+
+  if (t.layout === 'cuts') {
+    // 그림 전체 + 아래쪽 자막 상자
+    const p = group[0]
+    drawCut(g, imgs[0], 0, 0, TOON_W, TOON_H, cutNo(p))
+    const lines = toonLines(p, t.names)
+    if (lines.length) {
+      const f = fitText(g, lines, TOON_W - 2 * M - 80, size, 3, 30)
+      if (f.over) notes.push(`${cutNo(p)}: 자막이 3줄을 넘어요`)
+      const h = f.lines.length * f.lineH + 56
+      const y = TOON_H - h - 90
+      g.save()
+      g.shadowColor = 'rgba(0,0,0,0.22)'
+      g.shadowBlur = 24
+      g.shadowOffsetY = 4
+      g.fillStyle = T.box
+      rr(g, M, y, TOON_W - 2 * M, h, 26)
+      g.fill()
+      g.restore()
+      drawLines(g, f, TOON_W / 2, y + 28)
+    }
+  } else if (t.layout === 'single') {
+    const top = header(g, t.header)
+    const p = group[0]
+    const lines = toonLines(p, t.names)
+    const f = lines.length ? fitText(g, lines, TOON_W - 2 * M - 40, size, 4, 30) : undefined
+    if (f?.over) notes.push(`${cutNo(p)}: 대사가 4줄을 넘어요`)
+    const band = f ? f.lines.length * f.lineH + 80 : 0
+    drawCut(g, imgs[0], M, top + (top ? 0 : M), TOON_W - 2 * M, TOON_H - band - (top || M) - M, cutNo(p))
+    if (f) drawLines(g, f, TOON_W / 2, TOON_H - band - M + 40)
+  } else {
+    // comic: 2·3컷은 세로 줄, 4컷은 2×2. 칸마다 그림 + 아래 대사
+    const top = header(g, t.header) || M
+    const n = group.length
+    const cols = n === 4 ? 2 : 1
+    const rows = Math.ceil(n / cols)
+    const gap = 24
+    const cellW = (TOON_W - 2 * M - (cols - 1) * gap) / cols
+    const cellH = (TOON_H - top - M - (rows - 1) * gap) / rows
+    const maxLines = cols === 2 ? 3 : 2
+    group.forEach((p, k) => {
+      const cx = M + (k % cols) * (cellW + gap)
+      const cy = top + Math.floor(k / cols) * (cellH + gap)
+      const lines = toonLines(p, t.names)
+      const f = lines.length ? fitText(g, lines, cellW - 24, size, maxLines, 22) : undefined
+      if (f?.over) notes.push(`${cutNo(p)}: 대사가 ${maxLines}줄을 넘어요`)
+      const band = f ? f.lines.length * f.lineH + 20 : 0
+      drawCut(g, imgs[k], cx, cy, cellW, cellH - band, cutNo(p))
+      if (f) drawLines(g, f, cx + cellW / 2, cy + cellH - band + 12)
+    })
+    if (pages > 1) {
+      g.font = `600 26px ${FAMILY}`
+      g.fillStyle = T.dim
+      g.textAlign = 'right'
+      g.textBaseline = 'bottom'
+      g.fillText(`${page}/${pages}`, TOON_W - M, TOON_H - 12)
+    }
+  }
+  for (const im of imgs) im?.close()
+  for (const p of group) if (!p.assetId) notes.push(`${cutNo(p)}: 그림 없음`)
+  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('PNG를 만들지 못했어요.'))), 'image/png'))
+  return { panelIds: group.map((p) => p.id), blob, renderKey: toonKey(group, t, page, pages), notes }
+}
+
+/** only: 이 묶음 번호(0부터)만 다시 그린다 */
+export async function renderToon(panels: Panel[], t: ToonTemplate, only?: number[]): Promise<{ out: (RenderedToon & { index: number })[]; fontOk: boolean }> {
+  const fontOk = await fonts()
+  const groups = toonGroups(panels, t.layout)
+  const out: (RenderedToon & { index: number })[] = []
+  for (let i = 0; i < groups.length; i++) {
+    if (only && !only.includes(i)) continue
+    out.push({ ...(await renderGroup(groups[i], panels, t, i + 1, groups.length)), index: i })
+  }
+  return { out, fontOk }
+}
+
+const newSlide = (episodeId: string, order: number, panelIds: string[]): Slide => {
+  const now = new Date().toISOString()
+  return { id: crypto.randomUUID(), createdAt: now, updatedAt: now, episodeId, order, kind: order === 1 ? 'cover' : 'content', panelIds, altText: '', isFinalImage: true }
+}
+
+const toonAlt = (group: Panel[], all: Panel[]) =>
+  group
+    .map((p) => {
+      const said = toonLines(p, true).join(' ')
+      return `컷 ${all.indexOf(p) + 1}. ${p.scene.trim()}${said ? ` 대사: ${said}` : ''}`
+    })
+    .join(' ')
+    .slice(0, 1000)
+
+/**
+ * 그린 PNG를 게시 슬라이드에 붙인다. 슬라이드 수·순서를 지금 묶음에 맞추고,
+ * 직접 고친 대체텍스트는 그대로, 비어 있거나 자동으로 쓴 것은 지금 컷 기준으로 쓴다.
+ */
+export async function applyToon(episodeId: string, panels: Panel[], slides: Slide[], t: ToonTemplate, rendered: (RenderedToon & { index: number })[]) {
+  const groups = toonGroups(panels, t.layout)
+  const ss = [...slides].sort((a, b) => a.order - b.order)
+  const byIndex = new Map(rendered.map((r) => [r.index, r]))
+  const next: Slide[] = []
+  for (let i = 0; i < groups.length; i++) {
+    const g = groups[i]
+    const prev = ss[i] ?? newSlide(episodeId, i + 1, g.map((p) => p.id))
+    const r = byIndex.get(i)
+    const auto = prev.altAuto !== false
+    const base: Slide = { ...prev, order: i + 1, kind: i === 0 ? 'cover' : 'content', panelIds: g.map((p) => p.id), ...(auto ? { altText: toonAlt(g, panels), altAuto: true } : {}) }
+    if (!r) {
+      next.push(base)
+      continue
+    }
+    const a = await putAsset(new File([r.blob], `toon-${i + 1}.png`, { type: 'image/png' }), 'slide')
+    next.push({ ...base, assetId: a.id, isFinalImage: true, renderKey: r.renderKey })
+  }
+  const kept = new Set(next.map((s) => s.assetId).filter(Boolean))
+  const old = slides.map((s) => s.assetId).filter((x): x is string => !!x && !kept.has(x))
+  await saveSlides(episodeId, next)
+  for (const id of old) await deleteAssetIfUnused(id)
+  return next.length
 }

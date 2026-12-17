@@ -67,7 +67,7 @@ export default async function Page({ searchParams }) {
         <div className="brand">
           <div className={`brand-mark ${card ? 'card' : ''}`} aria-hidden>{card ? 'AI' : '뚜'}</div>
           <div>
-            <h1>{card ? 'AI 카드뉴스 성과' : '뚜구리 스튜디오'}</h1>
+            <h1>{card ? '어쩌다 발견 성과' : '뚜구리 스튜디오'}</h1>
             <p className="muted">{card ? '카드뉴스 계정 게시물 성과 · 저장률이 핵심 지표' : '@ttuguri 게시물 성과 · 매일 오전 9시 노션 자동 동기화'}</p>
           </div>
         </div>

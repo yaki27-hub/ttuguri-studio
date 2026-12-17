@@ -9,7 +9,7 @@ import { IMAGE_MEMO_FIELDS, RATIO_LABEL, buildSystem } from '@/lib/work/prompts'
 import { saver } from '@/lib/work/saver'
 import { fmtDateTime } from '@/lib/work/format'
 import type { CardDesign, CharacterSettings, Ratio } from '@/lib/work/types'
-import { CARD_DESIGN_LABEL, MINT_STYLE, SEODANG_BRAND, SEODANG_STYLE, applySeodang, brandOf, designOf, isDark, usesBrand } from '@/lib/work/cardDesign'
+import { CARD_DESIGN_LABEL, EPISODE_DESIGNS, MINT_STYLE, SEODANG_BRAND, SEODANG_STYLE, applySeodang, brandOf, designOf, isDark, usesBrand } from '@/lib/work/cardDesign'
 import { AssetImage, CopyButton, Field, FilePick, Lightbox, ListField, Notice } from './ui'
 import { BackupButtons, SaveIndicator } from './Backup'
 import ArtGuideSettings from './ArtGuideSettings'
@@ -211,7 +211,7 @@ export default function SettingsClient({ env, channel = 'toon' }: { env: Env; ch
               : 'IG_ACCESS_TOKEN / IG_USER_ID 없음'}
           </li>
           <li className={!env.instagramCard.ready ? 'bad' : env.instagramCard.daysLeft !== null && env.instagramCard.daysLeft <= 14 ? 'warn' : 'ok'}>
-            {env.instagramCard.ready ? '✓' : '✕'} 인스타그램 (AI 카드뉴스 계정) —{' '}
+            {env.instagramCard.ready ? '✓' : '✕'} 인스타그램 (어쩌다 발견 계정) —{' '}
             {env.instagramCard.ready
               ? `토큰 만료 ${env.instagramCard.expires || '미입력'}${env.instagramCard.daysLeft !== null ? ` (${env.instagramCard.daysLeft > 0 ? `${env.instagramCard.daysLeft}일 남음` : '만료됨'})` : ''}`
               : 'CARD_IG_ACCESS_TOKEN / CARD_IG_USER_ID 없음 (CARD_TOKEN_EXPIRES_AT, CARD_SINCE_DATE 도 함께)'}
@@ -270,7 +270,7 @@ function CardNewsSettingsBox({ s, edit, onBig, setMsg }: { s: CharacterSettings;
       <div className="field">
         <label htmlFor="cdesign">디자인 템플릿</label>
         <select id="cdesign" value={designOf(c)} onChange={(e) => set({ design: e.target.value as CardDesign }, true)}>
-          {(Object.keys(CARD_DESIGN_LABEL) as CardDesign[]).map((d) => (
+          {(Object.keys(CARD_DESIGN_LABEL) as CardDesign[]).filter((d) => !EPISODE_DESIGNS.includes(d)).map((d) => (
             <option key={d} value={d}>
               {CARD_DESIGN_LABEL[d]}
             </option>
