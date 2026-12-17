@@ -16,7 +16,10 @@ export default function EpisodeRefs() {
   const [refs, setRefs] = useState<Reference[] | null>(null)
   const [picker, setPicker] = useState(false)
   const [open, setOpen] = useState<Reference>()
-  const rf = useRefFilter(refs)
+  // 고르는 창에는 이 편과 같은 채널의 레퍼런스만 (카드뉴스 편에 인스타툰 레퍼런스가 섞이지 않게)
+  const mine = ep.contentType === 'cardnews' ? 'card' : 'toon'
+  const pool = refs && refs.filter((r) => (r.channel ?? 'toon') === mine)
+  const rf = useRefFilter(pool)
 
   useEffect(() => {
     const load = () => listReferences().then(setRefs, () => setRefs([]))
@@ -105,8 +108,10 @@ export default function EpisodeRefs() {
 
       {picker && (
         <Modal title="레퍼런스 추가" onClose={() => setPicker(false)}>
-          {refs && refs.length === 0 && <p className="muted small">아직 저장한 레퍼런스가 없어요. 작업 첫 화면 입력칸에 링크를 붙여넣어 저장해 주세요.</p>}
-          {refs && refs.length > 0 && rf.controls}
+          {pool && pool.length === 0 && (
+            <p className="muted small">아직 저장한 {mine === 'card' ? '카드뉴스' : '인스타툰'} 레퍼런스가 없어요. 작업 첫 화면 입력칸에 링크를 붙여넣어 저장해 주세요.</p>
+          )}
+          {pool && pool.length > 0 && rf.controls}
           <ul className="ref-grid one">
             {rf.list.map((r) => {
               const on = ids.includes(r.id)
