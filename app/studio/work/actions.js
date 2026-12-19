@@ -4,7 +4,10 @@ import { requireAuth } from '@/lib/auth';
 import { generateJSON, generateImage } from '@/lib/ai';
 import { listEpisodes, createEpisode, appendText, getPageText, getEpisode, trashPage, P, title, num, status, select } from '@/lib/notion';
 import { fetchArticle } from '@/lib/article';
-import { fetchPhoto } from '@/lib/photo';
+import { fetchPhoto, listPhotos } from '@/lib/photo';
+import { parseIgPostUrl, readIgPost } from '@/lib/igpage';
+import { discoverAccountDeep } from '@/lib/instagram';
+import { igAccount } from '@/lib/channel';
 
 /**
  * 작업실 초안 생성. 프롬프트는 브라우저의 설정·원문으로 만든다(수동 복사용과 동일).
@@ -99,7 +102,53 @@ export async function readPhoto(url) {
   try {
     return { photo: await fetchPhoto(String(url || '')) };
   } catch (e) {
-    return { error: e.name === 'TimeoutError' ? '15초 안에 받지 못했어요. 사진을 직접 받아 첨부해 주세요.' : e.code === 'ENOTFOUND' ? '주소를 찾을 수 없어요.' : e.message };
+    return { error: photoError(e) };
+  }
+}
+
+const photoError = (e) => (e.name === 'TimeoutError' ? '15초 안에 받지 못했어요. 사진을 직접 받아 첨부해 주세요.' : e.code === 'ENOTFOUND' ? '주소를 찾을 수 없어요.' : e.message);
+
+/**
+ * 인스타그램 게시물의 사진들. 프로페셔널 계정이면 공식 API로 여러 장 전부,
+ * 아니면(개인 계정·최근 30개 밖·토큰 없음) 공개 페이지의 첫 장만.
+ */
+async function igPhotos(url) {
+  const p = parseIgPostUrl(url);
+  if (!p) throw new Error('인스타그램은 게시물 주소(…/p/… 또는 …/reel/…)만 가져올 수 있어요.');
+  const post = await readIgPost(url);
+  const account = post?.account || p.account;
+  let images = [];
+  let note = '';
+  if (account) {
+    for (const acct of [igAccount('card'), igAccount('toon')].filter((a) => a.token && a.userId)) {
+      try {
+        const bd = await discoverAccountDeep(account, 30, acct);
+        const m = bd.media.find((x) => String(x.permalink || '').includes(`/${p.code}`));
+        if (m) {
+          const kids = (m.children?.data || []).filter((c) => c.media_type !== 'VIDEO' && c.media_url).map((c) => c.media_url);
+          images = kids.length ? kids : [m.media_type === 'VIDEO' ? m.thumbnail_url : m.media_url].filter(Boolean);
+        } else note = '이 계정의 최근 30개 게시물 안에 없어서 첫 장만 가져왔어요.';
+        break;
+      } catch {
+        note = '개인 계정이거나 공식 경로로 읽을 수 없어서 첫 장만 가져왔어요.';
+      }
+    }
+  }
+  if (!images.length && post?.image) images = [post.image];
+  if (!images.length) throw new Error('이 게시물의 사진을 읽지 못했어요. 비공개이거나 인스타그램이 막았을 수 있어요. 사진을 직접 받아 첨부해 주세요.');
+  if (images.length > 1) note = '';
+  return { images: images.slice(0, 10), site: account ? `@${account} (인스타그램)` : '인스타그램', pageUrl: `https://www.instagram.com/${p.kind}/${p.code}/`, instagram: true, note };
+}
+
+/** 주소에 있는 사진 목록 (기사·공식 사이트·사진 주소·인스타그램 게시물). 받지는 않고 주소만 돌려준다 */
+export async function findPhotos(url) {
+  await requireAuth();
+  try {
+    const u = String(url || '').trim();
+    if (/^https?:\/\/([^/]+\.)?instagram\.com\//i.test(u)) return { found: await igPhotos(u) };
+    return { found: { ...(await listPhotos(u)), instagram: false, note: '' } };
+  } catch (e) {
+    return { error: photoError(e) };
   }
 }
 

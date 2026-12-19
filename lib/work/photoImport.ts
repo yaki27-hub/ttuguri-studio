@@ -1,6 +1,6 @@
 /*
  * 원본 사진 가져오기: 이 편에 적혀 있는 주소 중 사진을 받을 만한 곳을 고른다.
- * 순서: 수집함·기획의 '원본 사진' → 읽어 온 기사(대표 사진) → 원문 링크. 인스타그램 주소는 받을 수 없어 뺀다.
+ * 순서: 수집함·기획의 '원본 사진' → 읽어 온 기사 → 원문 링크 → 인스타그램 게시물(퍼 온 계정일 수 있어 맨 뒤).
  */
 import { rightsFromLabel, type PlanMedia } from './plan'
 import type { Episode } from './types'
@@ -13,18 +13,25 @@ export interface PhotoSource {
   credit?: string
 }
 
-const isInsta = (u: string) => /^https?:\/\/([^/]+\.)?instagram\.com\//i.test(u)
-const ok = (u?: string | null): u is string => !!u && /^https?:\/\//i.test(u) && !isInsta(u)
+export const isInstaUrl = (u: string) => /^https?:\/\/([^/]+\.)?instagram\.com\//i.test(u)
+const isIgPost = (u: string) => /^https?:\/\/([^/]+\.)?instagram\.com\/(?:[A-Za-z0-9._]+\/)?(p|reel|reels)\//i.test(u)
+const ok = (u?: string | null): u is string => !!u && /^https?:\/\//i.test(u) && (!isInstaUrl(u) || isIgPost(u))
 
 export function photoSources(ep: Pick<Episode, 'media' | 'links' | 'articles'>): PhotoSource[] {
   const out: PhotoSource[] = []
   const add = (url: string | null | undefined, label: string, credit?: string | null) => {
-    if (ok(url) && !out.some((x) => x.url === url)) out.push({ url, label, credit: credit?.trim() || undefined })
+    if (ok(url) && !out.some((x) => x.url === url)) out.push({ url, label: isInstaUrl(url) ? '인스타그램 게시물' : label, credit: isInstaUrl(url) ? undefined : credit?.trim() || undefined })
   }
-  for (const m of ep.media ?? []) if (m.origin === 'external') add(m.sourceUrl, '원본 사진', m.credit)
-  for (const l of ep.links ?? []) if (l.note.startsWith('원본 사진')) add(l.url, '원본 사진')
-  for (const a of ep.articles ?? []) if (a.from === 'fetch') add(a.url, `기사 대표 사진 · ${a.site || '기사'}`, a.site)
-  for (const l of ep.links ?? []) if (l.note.startsWith('원문')) add(l.url, '원문 대표 사진', l.note.split('·')[1])
+  // 권리자가 분명한 곳이 먼저, 인스타그램 게시물은 맨 뒤 (퍼 온 계정일 수 있어서)
+  const later: (() => void)[] = []
+  const put = (url: string | null | undefined, label: string, credit?: string | null) => (url && isInstaUrl(url) ? later.push(() => add(url, label, credit)) : add(url, label, credit))
+  for (const m of ep.media ?? []) if (m.origin === 'external') put(m.sourceUrl, '원본 사진', m.credit)
+  for (const l of ep.links ?? []) if (l.note.startsWith('원본 사진')) put(l.url, '원본 사진')
+  for (const a of ep.articles ?? []) if (a.from === 'fetch') put(a.url, `기사 사진 · ${a.site || '기사'}`, a.site)
+  for (const l of ep.links ?? []) if (l.note.startsWith('원문')) put(l.url, '원문 사진', l.note.split('·')[1])
+  for (const a of ep.articles ?? []) if (a.from === 'instagram') put(a.url, '인스타그램 게시물')
+  for (const l of ep.links ?? []) if (isInstaUrl(l.url)) put(l.url, '인스타그램 게시물')
+  for (const f of later) f()
   return out
 }
 
