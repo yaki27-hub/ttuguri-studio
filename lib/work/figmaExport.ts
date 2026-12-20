@@ -4,7 +4,7 @@
  * 한 편 = 프레임 여러 개. 프레임마다 배경 이미지 1장 + 고칠 수 있는 글자 레이어.
  * 파일 형식은 public/figma-plugin/code.js 와 맞춰야 한다 (version 을 올리면 둘 다 고칠 것).
  */
-import { CARD_FIELD_LABEL, cardName, cardRole } from './cards'
+import { CARD_FIELD_LABEL, CARD_ROLE_LABEL, cardRole } from './cards'
 import { getAsset } from './repo'
 import { brandOf, coverOnlyImage, designOf } from './cardDesign'
 import { categoryOf } from './cardCategory'
@@ -122,6 +122,14 @@ async function edgeColors(blob: Blob): Promise<{ top: string; bottom: string } |
   }
 }
 
+/** 프레임 이름 앞에 붙는 번호 — 올릴 날짜(없으면 만든 날짜)의 YYMMDD */
+export function frameTag(ep: Pick<Episode, 'scheduledAt' | 'createdAt'>) {
+  const d = new Date(ep.scheduledAt || ep.createdAt)
+  const t = Number.isNaN(d.getTime()) ? new Date() : d
+  const two = (n: number) => String(n).padStart(2, '0')
+  return `${two(t.getFullYear() % 100)}${two(t.getMonth() + 1)}${two(t.getDate())}`
+}
+
 export async function buildFigmaExport(
   ep: Episode,
   panels: Panel[],
@@ -135,6 +143,9 @@ export async function buildFigmaExport(
   const cutHeight = memo.ratio === '1:1' ? 1080 : 1350
   const height = reels ? REELS.height : cutHeight
   const frames: FigmaFrame[] = []
+  // 프레임 이름: 편마다 달라야 피그마에서 PNG로 뽑을 때 서로 덮어쓰지 않는다 (예: 261220 · 01)
+  const tag = frameTag(ep)
+  const no = (i: number) => String(i + 1).padStart(2, '0')
   const reelsTitle = ep.hookText?.trim() || ep.title.trim()
 
   const edges = new Map<string, { top: string; bottom: string } | undefined>()
@@ -160,7 +171,7 @@ export async function buildFigmaExport(
         const { changed: _c, ...st } = typoFor(d, s, ep, p)
         return [s, { ...st, family: fontOf(st.font).family }]
       })) as FigmaFrame['typo']
-      frames.push({ name: cardName(i, panels.length), panelId: p.id, kind: role, image, texts, typo })
+      frames.push({ name: `${tag} · ${no(i)} ${CARD_ROLE_LABEL[role]}`, panelId: p.id, kind: role, image, texts, typo })
     } else {
       // 릴스: 모든 컷 위쪽에 제목을 크게 (첫 컷 것만 사이트로 돌아가 첫 화면 문구가 된다)
       if (reels && reelsTitle) texts.push({ role: 'reelsTitle', name: '릴스 제목', text: reelsTitle, field: i === 0 && ep.hookText?.trim() ? 'hook' : ('' as TextField) })
@@ -176,14 +187,14 @@ export async function buildFigmaExport(
       const hookAsCaption = !p.narration.trim() && ep.format === 'single' && i === 0 && !!ep.hookText?.trim()
       const narr = p.narration.trim() || (hookAsCaption ? plainHook(ep.hookText!) : '')
       if (narr) texts.push({ role: 'narration', name: ep.format === 'captions' ? '자막' : ep.format === 'info' ? '자막·팁 정리' : '내레이션', text: narr, field: hookAsCaption ? 'hook' : 'narration' })
-      frames.push({ name: `${reels ? '릴스 · ' : ''}${panels.length === 1 ? '한컷' : ep.format === 'captions' || ep.format === 'info' ? `${i + 1}장` : `컷 ${i + 1}`}`, panelId: p.id, kind: 'cut', image, edge: edges.get(p.id), texts })
+      frames.push({ name: `${tag} · ${reels ? '릴스 ' : ''}${no(i)}`, panelId: p.id, kind: 'cut', image, edge: edges.get(p.id), texts })
     }
   }
 
   // 릴스 커버: 첫 컷 그림 + 가운데 모은 제목 (그리드에서 3:4로 잘려 보인다)
   if (reels && frames.length) {
     const first = frames[0]
-    frames.unshift({ name: '릴스 커버', panelId: REELS_COVER_ID, kind: 'reelsCover', image: first.image, edge: first.edge, texts: reelsTitle ? [{ role: 'reelsTitle', name: '커버 제목', text: reelsTitle, field: '' as TextField }] : [] })
+    frames.unshift({ name: `${tag} · 릴스 00 커버`, panelId: REELS_COVER_ID, kind: 'reelsCover', image: first.image, edge: first.edge, texts: reelsTitle ? [{ role: 'reelsTitle', name: '커버 제목', text: reelsTitle, field: '' as TextField }] : [] })
   }
 
   return {
