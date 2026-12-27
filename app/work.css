@@ -695,6 +695,12 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12p
 .inbox-props { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; margin: 0; }
 .inbox-props dt { color: var(--muted); }
 .inbox-props dd { margin: 0; word-break: break-all; }
+.inbox-perf { border: 1px solid var(--line, #e5e5e5); border-radius: 10px; padding: 10px 12px; margin: 10px 0; display: grid; gap: 8px; }
+.inbox-perf-key { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.inbox-perf-key > div { display: grid; gap: 2px; }
+.inbox-perf-key b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+.inbox-perf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px 10px; margin: 0; }
+.inbox-perf-grid dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
 .inbox-slides { padding-left: 18px; display: grid; gap: 6px; margin: 0; }
 @media (max-width: 900px) {
   .inbox-grid.has-detail { grid-template-columns: minmax(0, 1fr); }

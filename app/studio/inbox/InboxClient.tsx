@@ -33,7 +33,37 @@ interface Item {
   planned: string | null
   studioId: string
   collected: string
+  publishedAt?: string | null
+  checkedAt?: string | null
+  perf?: Perf
 }
+
+interface Perf {
+  views: number | null
+  reach: number | null
+  likes: number | null
+  comments: number | null
+  shares: number | null
+  saves: number | null
+  follows: number | null
+}
+
+const PERF_LABEL: [keyof Perf, string][] = [
+  ['views', '조회수'],
+  ['reach', '도달'],
+  ['likes', '좋아요'],
+  ['comments', '댓글'],
+  ['shares', '공유'],
+  ['saves', '저장'],
+  ['follows', '새 팔로워'],
+]
+
+const hasPerf = (x: Item) => !!x.perf && Object.values(x.perf).some((v) => v !== null)
+/** 저장률·공유율 = 저장(공유) ÷ 도달 (성과 메뉴와 같은 식). 도달이 없으면 null */
+const rate = (part: number | null | undefined, reach: number | null | undefined) => (part != null && reach ? (part / reach) * 100 : null)
+const pct = (v: number | null) => (v === null ? '—' : `${v.toFixed(1)}%`)
+const n = (v: number | null) => (v === null ? '—' : v.toLocaleString('ko-KR'))
+const day = (d?: string | null) => (d ? d.slice(0, 10).replace(/-/g, '.') : '')
 
 const STATUSES = ['수집됨', '선정', '제작 중', '발행 완료', '보류']
 const RIGHTS = ['확인 전', '공식 사용 허용', '재현 일러스트', '사용 불가']
@@ -70,6 +100,7 @@ export default function InboxClient({ ready }: { ready: boolean }) {
   const [route, setRoute] = useState('')
   const [dup, setDup] = useState('')
   const [hideDone, setHideDone] = useState(true)
+  const [sort, setSort] = useState<'new' | 'save'>('new')
   const [sel, setSel] = useState<string>()
   const [picked, setPicked] = useState<Set<string>>(new Set())
 
@@ -96,7 +127,7 @@ export default function InboxClient({ ready }: { ready: boolean }) {
   const list = useMemo(() => {
     if (!items) return []
     const t = q.trim().toLowerCase()
-    return items.filter(
+    const out = items.filter(
       (x) =>
         (!t || [x.title, x.animal, x.source, x.memo, x.link, x.instagram].some((v) => v.toLowerCase().includes(t))) &&
         (!st || x.status === st) &&
@@ -105,7 +136,11 @@ export default function InboxClient({ ready }: { ready: boolean }) {
         (!dup || x.dup === dup) &&
         (!hideDone || !['발행 완료', '보류'].includes(x.status) || x.status === st),
     )
-  }, [items, q, st, rights, route, dup, hideDone])
+    if (sort === 'new') return out
+    // 저장률 높은 순: 성과가 있는 것만 앞으로, 없는 것은 원래 순서대로 뒤에
+    const sr = (x: Item) => rate(x.perf?.saves, x.perf?.reach) ?? -1
+    return [...out].sort((a, b) => sr(b) - sr(a))
+  }, [items, q, st, rights, route, dup, hideDone, sort])
 
   const current = items?.find((x) => x.id === sel)
 
@@ -152,6 +187,10 @@ export default function InboxClient({ ready }: { ready: boolean }) {
         <label className="check">
           <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} /> 발행 완료·보류 숨기기
         </label>
+        <select aria-label="정렬" value={sort} onChange={(e) => setSort(e.target.value as 'new' | 'save')}>
+          <option value="new">최근 수집 순</option>
+          <option value="save">저장률 높은 순</option>
+        </select>
       </div>
 
       <div className={`inbox-grid ${current ? 'has-detail' : ''}`}>
@@ -192,6 +231,11 @@ export default function InboxClient({ ready }: { ready: boolean }) {
                     {x.dup === '이미 발행' && <span className="tag bad">이미 발행</span>}
                     {x.cute && <span className="tag">{x.cute}</span>}
                     {x.studioId && <span className="tag good">스튜디오 연결</span>}
+                    {hasPerf(x) && (
+                      <span className="tag">
+                        📊 {rate(x.perf!.saves, x.perf!.reach) !== null ? `저장률 ${pct(rate(x.perf!.saves, x.perf!.reach))}` : x.perf!.views !== null ? `조회 ${n(x.perf!.views)}` : '성과 있음'}
+                      </span>
+                    )}
                   </span>
                 </button>
               </li>
@@ -302,6 +346,12 @@ function Detail({ item, onClose, onChanged }: { item: Item; onClose: () => void;
           {item.status || '—'} · 팩트체크 {item.fact ? '완료' : '전'}
           {item.dup && ` · ${item.dup}`}
         </dd>
+        {(item.planned || item.publishedAt) && (
+          <>
+            <dt>발행</dt>
+            <dd>{[item.planned && `예정 ${day(item.planned)}`, item.publishedAt && `실제 ${day(item.publishedAt)}`].filter(Boolean).join(' · ')}</dd>
+          </>
+        )}
         {item.memo && (
           <>
             <dt>메모</dt>
@@ -309,6 +359,7 @@ function Detail({ item, onClose, onChanged }: { item: Item; onClose: () => void;
           </>
         )}
       </dl>
+      {hasPerf(item) && <PerfBox item={item} />}
       <div className="row-inline wraps">
         {item.link && (
           <a className="btn small" href={item.link} target="_blank" rel="noreferrer noopener">
@@ -425,5 +476,39 @@ function InboxBatch({ items, onDone, onClear }: { items: Item[]; onDone: () => v
       </button>
       <BatchRows {...b} onRetry={() => go(new Set(b.rows.filter((r) => r.state === 'fail').map((r) => r.key)))} onCancel={b.cancel} />
     </section>
+  )
+}
+
+/** 노션 수집함에 적어 둔 발행 뒤 성과 */
+function PerfBox({ item }: { item: Item }) {
+  const p = item.perf!
+  const save = rate(p.saves, p.reach)
+  const share = rate(p.shares, p.reach)
+  return (
+    <div className="inbox-perf" aria-label="성과">
+      <div className="inbox-perf-head small">
+        <b>성과</b>
+        {item.checkedAt && <span className="muted"> · {day(item.checkedAt)} 확인</span>}
+      </div>
+      <div className="inbox-perf-key">
+        <div>
+          <span className="small muted">저장률</span>
+          <b>{pct(save)}</b>
+        </div>
+        <div>
+          <span className="small muted">공유율</span>
+          <b>{pct(share)}</b>
+        </div>
+      </div>
+      <dl className="inbox-perf-grid small">
+        {PERF_LABEL.map(([k, label]) => (
+          <div key={k}>
+            <dt className="muted">{label}</dt>
+            <dd>{n(p[k])}</dd>
+          </div>
+        ))}
+      </dl>
+      {save === null && <p className="hint">도달 수를 적으면 저장률·공유율이 계산돼요.</p>}
+    </div>
   )
 }
