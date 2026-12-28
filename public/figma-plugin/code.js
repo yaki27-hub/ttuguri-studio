@@ -15,7 +15,7 @@ figma.showUI(__html__, { width: 360, height: 420 });
 
 const KEY = 'ttuguri';
 /** 플러그인 버전 — lib/work/figmaExport.ts FIGMA_PLUGIN_VERSION · ui.html 제목 · manifest.json name 과 같이 올릴 것 */
-const PLUGIN_VERSION = 10;
+const PLUGIN_VERSION = 11;
 
 const ACCENT = { r: 0x79 / 255, g: 0x56 / 255, b: 0xce / 255 };
 const INK = { r: 0.12, g: 0.12, b: 0.14 };
@@ -1524,7 +1524,8 @@ function learnLayout(frame) {
   const oy = frame.absoluteTransform[1][2];
   const pos = (n) => ({ x: Math.round(n.absoluteTransform[0][2] - ox), y: Math.round(n.absoluteTransform[1][2] - oy) });
   const segs = (n) => n.getStyledTextSegments(['fontName', 'fontSize', 'fills', 'lineHeight', 'letterSpacing']);
-  const main = (n) => segs(n).sort((a, b) => b.end - b.start - (a.end - a.start))[0];
+  // 피그마가 돌려준 배열은 읽기 전용이라 복사해서 정렬한다 ('1' is read-only)
+  const main = (n) => [...segs(n)].sort((a, b) => b.end - b.start - (a.end - a.start))[0];
   const texts = frame.findAll((n) => n.type === 'TEXT' && n.visible && !!n.characters.trim());
   const wm = texts.find((n) => n.characters.trim().charAt(0) === '@');
   const num = texts.find((n) => /^\s*\d+\s*\/\s*\d+\s*$/.test(n.characters));

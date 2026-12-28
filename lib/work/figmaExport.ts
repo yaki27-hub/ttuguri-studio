@@ -18,7 +18,7 @@ export const FIGMA_EXPORT_VERSION = 2
  * 피그마 플러그인 버전. 플러그인을 고치면 1 올리고 public/figma-plugin 의 세 곳도 같이 고칠 것:
  * code.js PLUGIN_VERSION · ui.html 제목 · manifest.json name
  */
-export const FIGMA_PLUGIN_VERSION = 10
+export const FIGMA_PLUGIN_VERSION = 11
 /** 인스타툰(피드·릴스)은 워터마크·글꼴 규칙이 들어간 v7 부터 읽는다. 카드뉴스는 v4(민트는 v8)부터 */
 const TOON_PLUGIN = 7
 
