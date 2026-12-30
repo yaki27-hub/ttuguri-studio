@@ -134,7 +134,7 @@ export async function draftQueued(id: string, onStep: (s: string) => void = () =
         // '어쩌다 발견' 어두운 판은 표지만 그림
         if (i > 0 && coverOnlyImage(cn)) continue
         onStep(`이미지 ${i + 1}/${panels.length}`)
-        // 민트 디자인의 선비 장(표지·인사이트·마지막)은 선비 레퍼런스를 같이 보낸다
+        // 민트 디자인의 선비 장(인사이트·마지막)은 선비 레퍼런스를 같이 보낸다
         const { ids, charCount } = cardRefIds(cn, i, panels.length)
         const refs = await referencePayload(ids)
         const r = await aiImage(cardGenPrompt(p, i, panels.length, settings, memo, refs.length, charCount), refs, memo.ratio)

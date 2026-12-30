@@ -343,7 +343,7 @@ export interface CardNewsSettings {
   imageRules: string
   /** 그림체 참고 이미지 (캐릭터가 아니라 색감·스타일 참고) */
   styleRefIds: string[]
-  /** 선비 캐릭터 레퍼런스 ('어쩌다 발견 민트': 표지·인사이트·마지막 장 그림에만 같이 보낸다) */
+  /** 선비 캐릭터 레퍼런스 ('어쩌다 발견 민트': 인사이트·마지막 장 그림에만 같이 보낸다) */
   charRefIds?: string[]
   /** 소재 찾기 토픽·워치리스트 (카드뉴스 채널용) */
   topics?: Topic[]

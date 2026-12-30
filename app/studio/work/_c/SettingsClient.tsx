@@ -278,7 +278,7 @@ function CardNewsSettingsBox({ s, edit, onBig, setMsg }: { s: CharacterSettings;
         </select>
         <p className="hint">
           {designOf(c) === 'mint'
-            ? '모든 장을 4:5로 꽉 채운 민트 배경 광고 사진 위, 아래 35% 여백에 연재 알약·제목(강조는 세이지 형광펜)·본문·해시태그·쪽수를 올려요. 조선 선비는 표지·인사이트(끝에서 둘째)·마지막 장 그림에만 나오고, 나머지 장은 정보 중심 사물 사진이에요. 이미지 단계의 ‘완성본 PNG 만들기’로 바로 게시 이미지를 만들고, 피그마 플러그인 v8로도 같은 배치를 만들 수 있어요.'
+            ? '모든 장을 4:5로 꽉 채운 민트 배경 광고 사진 위, 아래 35% 여백에 연재 알약·제목(강조는 세이지 형광펜)·본문·해시태그·쪽수를 올려요. 조선 선비는 인사이트(끝에서 둘째)·마지막 장 그림에만 나오고, 나머지 장은 정보 중심 사물 사진이에요. 이미지 단계의 ‘완성본 PNG 만들기’로 바로 게시 이미지를 만들고, 피그마 플러그인 v8로도 같은 배치를 만들 수 있어요.'
             : designOf(c) === 'eojjeoda'
             ? '표지만 그림 위에 연재 알약·큰 제목·부제가 올라가고, 나머지 장은 그림 없이 어두운 배경에 위아래 청록 선·가운데 알약·제목(둘째 줄 청록)·문단·해시태그·쪽수로 만들어요. 그래서 이미지는 표지 한 장만 만들면 돼요. 피그마 플러그인 v4가 어느 파일에서든 이 배치로 프레임을 만들어요.'
             : designOf(c) === 'master'
@@ -331,7 +331,7 @@ function CardNewsSettingsBox({ s, edit, onBig, setMsg }: { s: CharacterSettings;
       {designOf(c) === 'mint' && (
         <div className="field">
           <label>선비 캐릭터 레퍼런스 (최대 3장 사용)</label>
-          <p className="hint">표지·인사이트·마지막 장 그림을 만들 때만 같이 보내서 선비 얼굴·갓·한복을 맞춰요. 정보 장에는 보내지 않아요.</p>
+          <p className="hint">인사이트·마지막 장 그림을 만들 때만 같이 보내서 선비 얼굴·갓·한복을 맞춰요. 정보 장에는 보내지 않아요.</p>
           <div className="thumbs">
             {(c.charRefIds ?? []).map((a) => (
               <div key={a} className="thumb-item">

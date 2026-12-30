@@ -56,7 +56,7 @@ export function cardGenPrompt(p: Panel, i: number, count: number, s: CharacterSe
 
 /**
  * '어쩌다 발견 민트': 4:5 꽉 찬 프리미엄 광고 사진. 피사체는 위쪽, 아래 35%는 글이 올라갈 민트 여백.
- * 선비는 표지·인사이트(끝에서 둘째)·마지막 장에만, 나머지는 정보 중심 사물.
+ * 선비는 인사이트(끝에서 둘째)·마지막 장에만, 표지는 소재만 크게, 나머지는 정보 중심 사물.
  */
 function mintGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings, refCount: number, charCount: number) {
   const c = cardSettings(s)
