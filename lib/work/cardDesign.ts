@@ -47,7 +47,15 @@ const OLD_BRAND: Partial<CardBrand> = {
 }
 
 /** AI 지시문에 넣을 시리즈 소개 */
-export function seriesBlock(b: CardBrand) {
+export function seriesBlock(b: CardBrand, noSeonbi = false) {
+  // 선비를 끈 편: 선비 문구가 든 시리즈 소개는 빼고 이름만 알려 준다
+  if (noSeonbi)
+    return [
+      b.series?.trim() && `시리즈: ${b.series.trim()}`,
+      '- 이 시리즈의 결대로 쓴다: 신기한 사실을 발견하는 해외 지식 큐레이션. 호기심 많은 20~40대가 "와, 진짜?" 하고 저장·공유하게, 궁금증을 따라가며 하나씩 풀어 준다.',
+    ]
+      .filter(Boolean)
+      .join('\n')
   const head = [b.series, b.seriesTitle].filter((x) => x?.trim()).join(' · ')
   if (!head && !b.tagline?.trim() && !b.about?.trim()) return ''
   return [
@@ -78,8 +86,8 @@ export const MINT_STYLE_V3 = {
     '텍스트·숫자·로고·워터마크 넣지 않기 (화면·달력·종이도 비워 두기)\n불필요한 장식, 과도한 네온 효과 금지\n배경은 민트 단색 하나로, 복잡한 배경 금지\n실존 인물 얼굴·실제 회사 제품 그대로 재현 금지 (개념적인 장치로)',
 }
 
-/** 선비가 나오는 장: 인사이트(끝에서 둘째) · 마지막 (4장 미만이면 마지막만). 표지에는 소재만 크게, 선비는 넣지 않는다 */
-export const seonbiPage = (i: number, n: number) => i > 0 && (i === n - 1 || (n >= 4 && i === n - 2))
+/** 선비가 나오는 장: 인사이트(끝에서 둘째) · 마지막 (4장 미만이면 마지막만). 표지에는 소재만 크게, 선비는 넣지 않는다. off = 이 편은 선비 끄기 */
+export const seonbiPage = (i: number, n: number, off = false) => !off && i > 0 && (i === n - 1 || (n >= 4 && i === n - 2))
 
 export const SEONBI =
   '조선 시대 선비(2.5등신 3D 캐릭터): 반투명 망사 모자에 챙이 넓은 검은 갓과 검은 끈, 상투, 아이보리색 한복 저고리에 세이지 그린 배자와 검은 고름, 수염 없는 동그란 얼굴·발그레한 볼·커다란 타원형 눈. 현대 세상에 떨어져 신기한 기술·동물·과학·세계 곳곳의 일을 탐험하고 놀라워한다.'
@@ -111,7 +119,7 @@ export const brandOf = (c: Pick<CardNewsSettings, 'brand'>): CardBrand => {
 }
 
 /** 이 장 그림에 같이 보낼 참고 이미지: 민트 디자인의 선비 장이면 선비 레퍼런스를 앞에 (최대 4장) */
-export function cardRefIds(c: Pick<CardNewsSettings, 'design' | 'styleRefIds' | 'charRefIds'>, i: number, n: number) {
-  const char = designOf(c) === 'mint' && seonbiPage(i, n) ? (c.charRefIds ?? []).slice(0, 3) : []
+export function cardRefIds(c: Pick<CardNewsSettings, 'design' | 'styleRefIds' | 'charRefIds'>, i: number, n: number, noSeonbi = false) {
+  const char = designOf(c) === 'mint' && seonbiPage(i, n, noSeonbi) ? (c.charRefIds ?? []).slice(0, 3) : []
   return { ids: [...char, ...(c.styleRefIds ?? [])].slice(0, 4), charCount: char.length }
 }

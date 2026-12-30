@@ -83,6 +83,8 @@ export interface PlanDraft {
   cards: PlanCard[]
   caption: string
   hashtags: string[]
+  /** seonbi: false → 이 편은 선비 없이 (민트 디자인) */
+  noSeonbi?: boolean
   imagePrompts: string[]
   notes: string
   /** 원문 메모 (편의 원문으로 그대로 보존) */
@@ -315,6 +317,7 @@ export function validatePlan(raw: unknown, index = 0): { draft?: PlanDraft; issu
   const hashtags = c.strings(raw, 'hashtags', 'hashtags', LIMITS.maxTags, 60).map((t) => t.replace(/^#/, '').trim()).filter(Boolean)
   const imagePrompts = c.strings(raw, 'image_prompts', 'image_prompts', LIMITS.maxCards, 2000)
   const notes = c.str(raw, 'notes', 'notes', { max: LIMITS.maxText }) ?? ''
+  if (raw.seonbi !== undefined && typeof raw.seonbi !== 'boolean') c.err('seonbi', 'true / false 여야 해요.')
   const approval = raw.approval_status
   if (approval !== undefined && approval !== 'draft') c.err('approval_status', '가져오기는 항상 draft(초안)로 시작해요. 승인은 스튜디오 검수에서 해요.')
 
@@ -330,6 +333,7 @@ export function validatePlan(raw: unknown, index = 0): { draft?: PlanDraft; issu
     cards,
     caption,
     hashtags,
+    ...(raw.seonbi === false ? { noSeonbi: true } : {}),
     imagePrompts,
     notes,
     memo: '',

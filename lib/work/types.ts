@@ -126,6 +126,8 @@ export interface Episode extends Base {
   photoRights?: string
   /** 이 편만 쓰는 템플릿 (없으면 설정의 카드뉴스 디자인). 동물 템플릿(animal·animal_reel)은 편마다 고른다 */
   cardDesign?: CardDesign
+  /** 민트 카드뉴스: 이 편에는 선비를 넣지 않는다 (그림·선비 레퍼런스·글 지시문 모두). 없으면 넣는다 */
+  noSeonbi?: boolean
   /** 인스타툰: 사이트에서 PNG로 합칠 때의 템플릿 (lib/work/toonRender). 없으면 형식에서 짐작 */
   toonTemplate?: import('./toonRender').ToonTemplate
   /** 기획 JSON·수집함에서 온 포맷 (lib/work/plan PlanFormat) */

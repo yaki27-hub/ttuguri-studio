@@ -22,9 +22,9 @@ const ONE_FRAME = '한 장면을 한 칸에 꽉 채워 그려. 칸 나누기·�
 const noMascot = (t: string, s: CharacterSettings) => (s.characterName ? t.split(s.characterName).join('사람') : t)
 
 /** 카드뉴스 한 장 — 뚜구리 캐릭터·그림체는 쓰지 않고 카드뉴스 설정만 쓴다. refCount = 그림체 참고 이미지 수 */
-export function cardGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings, memo: ImageMemo, refCount = 0, charCount = 0) {
+export function cardGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings, memo: ImageMemo, refCount = 0, charCount = 0, noSeonbi = false) {
   const c = cardSettings(s)
-  if (designOf(c) === 'mint') return mintGenPrompt(p, i, count, s, refCount, charCount)
+  if (designOf(c) === 'mint') return mintGenPrompt(p, i, count, s, refCount, charCount, noSeonbi)
   const role = cardRole(i, count)
   const space =
     coverOnlyImage(c)
@@ -57,11 +57,12 @@ export function cardGenPrompt(p: Panel, i: number, count: number, s: CharacterSe
 /**
  * '어쩌다 발견 민트': 4:5 꽉 찬 프리미엄 광고 사진. 피사체는 위쪽, 아래 35%는 글이 올라갈 민트 여백.
  * 선비는 인사이트(끝에서 둘째)·마지막 장에만, 표지는 소재만 크게, 나머지는 정보 중심 사물.
+ * noSeonbi = 이 편은 선비 없이 (편의 '선비 넣기' 스위치)
  */
-function mintGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings, refCount: number, charCount: number) {
+function mintGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings, refCount: number, charCount: number, noSeonbi: boolean) {
   const c = cardSettings(s)
   const role = cardRole(i, count)
-  const seonbi = seonbiPage(i, count)
+  const seonbi = seonbiPage(i, count, noSeonbi)
   const styleCount = refCount - charCount
   return [
     `인스타그램 카드뉴스 ${i + 1}장(${CARD_ROLE_LABEL[role]})의 배경 사진. 비율 4:5 세로 (1080×1350).`,

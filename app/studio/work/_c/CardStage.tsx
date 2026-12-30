@@ -28,6 +28,9 @@ export default function CardStage() {
   const over = cards.map((p, i) => overLimits(p, i, cards.length, style)).filter((x) => x.length).length
   const checks = cards.filter((p) => needsCheck(p.adaptationNotes)).length
   const read = ep.facts.some((f) => f.quote)
+  // 선비를 껐는데 글·이미지 메모에 선비가 남은 장 (그대로 두면 그림 지시가 엇갈린다)
+  const mint = designOf(cardSettings(ws.settings)) === 'mint'
+  const seonbiLeft = mint && ep.noSeonbi ? cards.flatMap((p, i) => ([p.scene, p.narration, p.dialogue, p.productionNotes].some((t) => t.includes('선비')) ? [i + 1] : [])) : []
   const { refs } = useEpRefs(ep)
   const refWithBreakdown = refs.filter((r) => r.breakdown?.formula || r.breakdown?.flow.length)
 
@@ -88,6 +91,15 @@ export default function CardStage() {
           </select>
           <p className="hint">템플릿을 바꿔도 장 글·사진은 그대로예요. 완성본 PNG만 ‘다시 필요’가 돼요. 동물 템플릿은 사이트에서 PNG로 만들고 피그마 내보내기는 쓰지 않아요.</p>
         </div>
+        {mint && (
+          <div className="field">
+            <label className="check">
+              <input type="checkbox" checked={!ep.noSeonbi} onChange={(e) => ws.editEp({ noSeonbi: e.target.checked ? undefined : true })} /> 이 편에 선비 넣기
+            </label>
+            <p className="hint">켜면 끝의 두 장 그림에 선비가 나와요. 끄면 이 편의 그림에도, AI가 쓰는 글에도 선비와 선비 말투를 쓰지 않아요. 이미 만든 글과 그림은 바뀌지 않아요.</p>
+            {seonbiLeft.length > 0 && <Notice kind="warn">글이나 이미지 메모에 아직 ‘선비’가 있는 장: {seonbiLeft.join(', ')}장. 그림을 만들기 전에 고쳐 주세요.</Notice>}
+          </div>
+        )}
         <div className="field">
           <label htmlFor="card-cat">카테고리 (표지 라벨)</label>
           <select id="card-cat" value={ep.cardCategory ?? ''} onChange={(e) => ws.editEp({ cardCategory: isCategory(e.target.value) ? e.target.value : undefined })}>

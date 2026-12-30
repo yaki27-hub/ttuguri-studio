@@ -135,9 +135,9 @@ export async function draftQueued(id: string, onStep: (s: string) => void = () =
         if (i > 0 && coverOnlyImage(cn)) continue
         onStep(`이미지 ${i + 1}/${panels.length}`)
         // 민트 디자인의 선비 장(인사이트·마지막)은 선비 레퍼런스를 같이 보낸다
-        const { ids, charCount } = cardRefIds(cn, i, panels.length)
+        const { ids, charCount } = cardRefIds(cn, i, panels.length, ep.noSeonbi)
         const refs = await referencePayload(ids)
-        const r = await aiImage(cardGenPrompt(p, i, panels.length, settings, memo, refs.length, charCount), refs, memo.ratio)
+        const r = await aiImage(cardGenPrompt(p, i, panels.length, settings, memo, refs.length, charCount, ep.noSeonbi), refs, memo.ratio)
         if ('error' in r && r.error) {
           failed += 1
           continue

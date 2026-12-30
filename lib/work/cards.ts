@@ -80,14 +80,15 @@ export function overLimits(p: Pick<Panel, 'scene' | 'narration' | 'direction'>, 
 
 export const cardSettings = (s: CharacterSettings) => ({ ...defaultCardNews(), ...s.cardnews })
 
-/** 카드뉴스 공통 지시문. 인스타툰 캐릭터(뚜구리) 설정은 쓰지 않는다. */
-export function cardSystem(s: CharacterSettings) {
+/** 카드뉴스 공통 지시문. 인스타툰 캐릭터(뚜구리) 설정은 쓰지 않는다. noSeonbi = 선비를 끈 편 (그림에도 글 말투에도 쓰지 않는다) */
+export function cardSystem(s: CharacterSettings, noSeonbi = false) {
   const c = cardSettings(s)
   return [
     '너는 인스타그램 정보 카드뉴스 계정의 제작 보조다.',
     c.intro.trim() && `계정 소개·말투: ${c.intro.trim()}`,
-    usesBrand(c) && seriesBlock(brandOf(c)),
-    `공통 원칙: 원문 메모에 없는 사실·수치·제도·인용을 지어내지 않는다. 확인이 필요한 것은 따로 표시한다. 과장된 제목, 공포 마케팅, 근거 없는 단정 금지. ${designOf(c) === 'mint' ? '글(제목·본문)에는 캐릭터를 등장시키지 않는다. 그림에만 조선 선비가 정해진 장에 나온다.' : '특정 캐릭터나 마스코트를 등장시키지 않는다.'}`,
+    usesBrand(c) && seriesBlock(brandOf(c), noSeonbi),
+    `공통 원칙: 원문 메모에 없는 사실·수치·제도·인용을 지어내지 않는다. 확인이 필요한 것은 따로 표시한다. 과장된 제목, 공포 마케팅, 근거 없는 단정 금지. ${designOf(c) === 'mint' && !noSeonbi ? '글(제목·본문)에는 캐릭터를 등장시키지 않는다. 그림에만 조선 선비가 정해진 장에 나온다.' : '특정 캐릭터나 마스코트를 등장시키지 않는다.'}`,
+    noSeonbi && '이 편은 선비 없이 만든다: 글과 그림 메모에 선비를 넣지 않고 선비 말투("~소", "~이오", "~구려")도 쓰지 않는다. 위 계정 소개에 선비가 나와도 이 지시를 따른다.',
   ]
     .filter(Boolean)
     .join('\n')
@@ -98,17 +99,18 @@ const JSON_ONLY = '\n\n출력은 아래 형식의 JSON 하나만. 설명 문장,
 const CARD_SHAPE = '{"tag":"작은 태그(없으면 빈 문자열)","headline":"제목","body":"본문","highlight":"강조(없으면 빈 문자열)","source":"출처(없으면 빈 문자열)","imageNote":"이 장 문구에 맞는 이미지 한 줄","check":"사실 확인이 필요한 수치·제도·출처(없으면 빈 문자열)"}'
 
 /** 디자인에 따라 강조·태그를 어떻게 쓰는지 */
-function designGuide(s: CharacterSettings, style: CardStyle = 'brief', count = 8) {
+function designGuide(s: CharacterSettings, style: CardStyle = 'brief', count = 8, noSeonbi = false) {
   if (designOf(cardSettings(s)) === 'mint') {
     const who = count >= 4 ? `${count - 1}장(인사이트)·${count}장(마지막)` : `${count}장(마지막)`
+    const scholar = noSeonbi ? '' : `${who}은 3D 조선 선비(검은 갓·아이보리 한복·세이지 배자)가 현대 세상의 신기한 것을 탐험하고 놀라는 장면(예: "선비가 엎드려 턱을 괴고 고양이를 신기하게 보고, 고양이는 시큰둥하게 딴 곳을 본다"). `
     return [
       '[디자인: 어쩌다 발견 민트] 모든 장이 민트 배경 광고 사진이고, 글은 사진 아래 35% 여백에 짧게 올라간다. 위 지시(글자 수·흐름)와 다르면 이 지시를 따른다.',
-      `- 흐름(어쩌다 발견 8장 공식. ${count}장에 맞게 줄이거나 합친다. 5~6장이면 상세·숨겨진 이야기를 합친다): ① 후킹(표지, "이게 정말 가능한 일이오?" 같은 질문형) → ② 사건 소개(무슨 일이 있었는가) → ③ 핵심 정보(가장 놀라운 사실 하나) → ④ 상세 내용(구체적인 수치와 사례) → ⑤ 숨겨진 이야기(같이 읽은 다른 기사·연구에서 찾은 맥락이나 뒷이야기. 정리된 사실에 없으면 지어내지 말고 이 장을 빼서 줄인다) → ⑥ 팩트체크(사실과 소문·과장을 구분, 아직 모르는 것은 모른다고) → ⑦ 선비의 한마디(어쩌다 발견만의 해석, 끝에서 둘째) → ⑧ 독자 참여(마지막, 댓글로 답하고 싶은 질문 한 가지 + 팔로우 유도 한마디).`,
+      `- 흐름(어쩌다 발견 8장 공식. ${count}장에 맞게 줄이거나 합친다. 5~6장이면 상세·숨겨진 이야기를 합친다): ① 후킹(표지, "${noSeonbi ? '이게 정말 가능하다고?' : '이게 정말 가능한 일이오?'}" 같은 질문형) → ② 사건 소개(무슨 일이 있었는가) → ③ 핵심 정보(가장 놀라운 사실 하나) → ④ 상세 내용(구체적인 수치와 사례) → ⑤ 숨겨진 이야기(같이 읽은 다른 기사·연구에서 찾은 맥락이나 뒷이야기. 정리된 사실에 없으면 지어내지 말고 이 장을 빼서 줄인다) → ⑥ 팩트체크(사실과 소문·과장을 구분, 아직 모르는 것은 모른다고) → ⑦ ${noSeonbi ? '한 걸음 더(그래서 무엇이 달라지는지, 끝에서 둘째)' : '선비의 한마디(어쩌다 발견만의 해석, 끝에서 둘째)'} → ⑧ 독자 참여(마지막, 댓글로 답하고 싶은 질문 한 가지 + 팔로우 유도 한마디).`,
       '- headline: 두 줄(\\n), 줄마다 11자 이내(글자가 크게 고정돼 있어 길면 세 줄로 넘어감). 질문·반전으로 다음 장이 궁금하게(예: "2028년,\\n고양이와 대화할 수 있다고?").',
       '- highlight: headline 안에서 형광펜으로 칠할 2~8자(글자 그대로 들어 있게). 없으면 빈 문자열.',
       '- body: 본문 장은 2~3줄(줄바꿈 \\n로 한 줄 18자 이내), 전체 50자 이내, 한 문단. 표지는 부제 두 줄(\\n) 36자 이내. 마지막 장은 댓글로 답하고 싶어지는 질문 한 줄.',
-      '- tag: 본문 장 아래 해시태그 1~2개(예: "#장수고양이 #반려동물"). 표지는 빈 문자열, 마지막 장은 연재 소개 한 줄(예: "조선에서 왔더니, 세상에 별일이 다 있소 · 어쩌다 발견").',
-      `- imageNote: 민트 단색 벽과 나무 바닥 위의 3D 장면 한 컷. 피사체는 위쪽~가운데, 아래는 빈 민트 여백. ${who}은 3D 조선 선비(검은 갓·아이보리 한복·세이지 배자)가 현대 세상의 신기한 것을 탐험하고 놀라는 장면(예: "선비가 엎드려 턱을 괴고 고양이를 신기하게 보고, 고양이는 시큰둥하게 딴 곳을 본다"). 1장(표지)은 사람·선비 없이 소재(동물·사물) 하나만 화면에 크게. 나머지 장은 사람 없이 그 장 정보를 보여주는 같은 3D 질감의 동물·자연·우주·사물(예: "귀여운 3D 까마귀가 사람 얼굴 사진 카드 세 장 앞에서 한 장을 부리로 고른다"). 글자·숫자는 넣지 않는다.`,
+      `- tag: 본문 장 아래 해시태그 1~2개(예: "#장수고양이 #반려동물"). 표지는 빈 문자열, 마지막 장은 연재 소개 한 줄(예: "${noSeonbi ? '세상에 별일이 다 있어요' : '조선에서 왔더니, 세상에 별일이 다 있소'} · 어쩌다 발견").`,
+      `- imageNote: 민트 단색 벽과 나무 바닥 위의 3D 장면 한 컷. 피사체는 위쪽~가운데, 아래는 빈 민트 여백. ${scholar}1장(표지)은 사람·선비 없이 소재(동물·사물) 하나만 화면에 크게. 나머지 장은 사람 없이 그 장 정보를 보여주는 같은 3D 질감의 동물·자연·우주·사물(예: "귀여운 3D 까마귀가 사람 얼굴 사진 카드 세 장 앞에서 한 장을 부리로 고른다"). 글자·숫자는 넣지 않는다.`,
     ].join('\n')
   }
   if (designOf(cardSettings(s)) === 'eojjeoda')
@@ -211,7 +213,7 @@ const ARTICLE_BUDGET = 24000
 export function articleFactsPrompt(ep: Episode, s: CharacterSettings) {
   const arts = ep.articles ?? []
   const per = Math.floor(ARTICLE_BUDGET / Math.max(1, arts.length))
-  return `${cardSystem(s)}
+  return `${cardSystem(s, ep.noSeonbi)}
 
 [작업: 기사 읽고 사실 정리]
 아래 기사를 끝까지 읽고, 카드뉴스에 쓸 수 있게 한국어로 정리한다. 영어 기사는 번역해서 정리한다.
@@ -290,7 +292,7 @@ export function refGuide(refs: Reference[] = []) {
 }
 
 export function cardsPrompt(ep: Episode, s: CharacterSettings, count: number, locked: Panel[], all: Panel[], refs: Reference[] = []) {
-  return `${cardSystem(s)}
+  return `${cardSystem(s, ep.noSeonbi)}
 
 [작업: 카드뉴스 ${count}장 구성]
 인스타그램 카드뉴스(4:5, 1080×1350)다. ${cardStyleOf(ep) === 'story' ? '끝까지 넘겨 읽고 저장하게 만드는 게 목표다.' : '정보를 주고 저장하게 만드는 게 목표다.'} 만화 콘티가 아니므로 인물·대사는 쓰지 않는다.
@@ -298,9 +300,9 @@ export function cardsPrompt(ep: Episode, s: CharacterSettings, count: number, lo
 ${sourceOf(ep)}
 ${refGuide(refs) ? `\n${refGuide(refs)}\n` : ''}
 ${cardStyleOf(ep) === 'story' ? storyGuide(count) : limitGuide(count)}
-${designGuide(s, cardStyleOf(ep), count)}
+${designGuide(s, cardStyleOf(ep), count, ep.noSeonbi)}
 - 원문 메모에 없는 수치·통계·제도·법은 지어내지 마. 일반 상식이라도 확인이 필요하면 check에 "확인 필요: …"로 적어.
-- imageNote는 그 장 문구와 정확히 맞는 그림 한 줄(사물·상황·도식 위주). ${designOf(cardSettings(s)) === 'mint' ? '선비가 나오는 장은 위 디자인 지시대로.' : '특정 캐릭터 없이.'} 이미지 안에는 글자를 넣지 않는다고 가정.
+- imageNote는 그 장 문구와 정확히 맞는 그림 한 줄(사물·상황·도식 위주). ${designOf(cardSettings(s)) === 'mint' && !ep.noSeonbi ? '선비가 나오는 장은 위 디자인 지시대로.' : '특정 캐릭터 없이.'} 이미지 안에는 글자를 넣지 않는다고 가정.
 - title은 작업용 짧은 제목, hook은 표지 headline과 같아도 된다.${
     locked.length ? `\n다음 장은 잠겨 있어 바뀌지 않으니 흐름만 맞춰(같은 순서 자리에 그대로 둘 것):\n${locked.map((p) => cardLine(p, all.indexOf(p), all.length)).join('\n')}` : ''
   }${JSON_ONLY}
@@ -319,7 +321,7 @@ export function cardOpPrompt(op: CardOp, target: Panel, all: Panel[], ep: Episod
     op === 'shorten'
       ? `이 장의 뜻은 그대로 두고 글자 수만 줄여. headline ${L.headline}자, body ${L.body}자, highlight ${L.highlight}자 이내(공백 포함). 핵심 단어는 남겨.`
       : `이 장만 다시 써. 역할은 ${CARD_ROLE_LABEL[role]}. 요청: ${request || '(특별 요청 없음 — 더 짧고 분명하게)'}. 한도: headline ${L.headline}자, body ${L.body}자, highlight ${L.highlight}자.`
-  return `${cardSystem(s)}
+  return `${cardSystem(s, ep.noSeonbi)}
 
 [작업: 카드뉴스 부분 수정 — 대상 장 id ${target.id}만]
 ${sourceOf(ep)}
@@ -329,7 +331,7 @@ ${all.map((p, k) => cardLine(p, k, all.length)).join('\n')}
 
 ${task}
 ${style === 'story' ? storyGuide(all.length) : ''}
-${designGuide(s, style, all.length)}
+${designGuide(s, style, all.length, ep.noSeonbi)}
 원문에 없는 수치·제도는 지어내지 말고 check에 적어.${JSON_ONLY}
 {"cards":[${CARD_SHAPE.replace('{', `{"id":"${target.id}",`)}]}`
 }
@@ -423,7 +425,7 @@ export function cardDocument(ep: Episode, cards: Panel[]) {
 /** 카드뉴스 게시 문구: 저장이 목표. 캡션 끝에 저장·공유 유도 한 줄 */
 export function cardPublishPrompt(ep: Episode, panels: Panel[], slides: Slide[], s: CharacterSettings) {
   const cards = panels.map((p, i) => `${i + 1}장: ${p.scene}${p.narration ? ` — ${p.narration.replace(/\n/g, ' ')}` : ''}`).join('\n')
-  return `${cardSystem(s)}
+  return `${cardSystem(s, ep.noSeonbi)}
 
 [작업: 카드뉴스 게시 문구]
 카드뉴스 「${ep.title}」 ${panels.length}장:

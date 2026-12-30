@@ -47,7 +47,7 @@ export function titlePrompt(ep: Episode, panels: Panel[], s: CharacterSettings, 
   const L = limitsOf(cardStyleOf(ep)).cover
   const cur = candidatesOf(ep).map((c) => c.text)
   const cards = panels.map((p, i) => `${i + 1}장: ${p.scene.replace(/\n/g, ' ')}${p.narration ? ` — ${p.narration.replace(/\s*\n\s*/g, ' ')}` : ''}`).join('\n')
-  return `${cardSystem(s)}
+  return `${cardSystem(s, ep.noSeonbi)}
 
 [작업: 표지 후킹 제목 후보 ${count}개]
 카드뉴스 「${ep.title}」

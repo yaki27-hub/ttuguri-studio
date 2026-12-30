@@ -208,7 +208,7 @@ function ImageCard({ p, i, onBig }: { p: Panel; i: number; onBig: (id: string) =
   const [gen, setGen] = useState(false)
   // 카드뉴스는 뚜구리 캐릭터 레퍼런스 대신 카드뉴스 그림체 참고 이미지를 쓴다
   // 민트 디자인의 선비 장(인사이트·마지막)은 선비 레퍼런스를 앞에 붙인다
-  const cardRefs = card ? cardRefIds(cardSettings(ws.settings), i, count) : undefined
+  const cardRefs = card ? cardRefIds(cardSettings(ws.settings), i, count, ws.ep.noSeonbi) : undefined
   const refIds = (cardRefs ? cardRefs.ids : ws.settings.referenceAssetIds).slice(0, MAX_REFS)
   const refCount = refIds.length
   const plan = shotPlan(ws.b.panels)
@@ -216,7 +216,7 @@ function ImageCard({ p, i, onBig }: { p: Panel; i: number; onBig: (id: string) =
   const near = [plan[i - 1]?.shot, plan[i + 1]?.shot].filter((x): x is Shot => !!x)
   const genPrompt = () => {
     const memo = imageMemoOf(ws.ep, ws.settings)
-    return card ? cardGenPrompt(p, i, count, ws.settings, memo, refCount, cardRefs?.charCount ?? 0) : cutGenPrompt(p, i, ws.settings, memo, refCount, shot, near)
+    return card ? cardGenPrompt(p, i, count, ws.settings, memo, refCount, cardRefs?.charCount ?? 0, ws.ep.noSeonbi) : cutGenPrompt(p, i, ws.settings, memo, refCount, shot, near)
   }
 
   /** Gemini로 생성 → 이 장(컷)에 첨부. 이전 이미지는 지우지 않고 ‘연결 안 된 이미지’로 보관 */

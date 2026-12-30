@@ -83,6 +83,7 @@ export function createFromPlan(d: PlanDraft, opts: CreateOpts = {}): Promise<Cre
       ...(d.source.notionPageId ? { inboxPageId: d.source.notionPageId } : {}),
       ...(d.draftKey ? { draftKey: d.draftKey } : {}),
       ...(design ? { cardDesign: design } : {}),
+      ...(!toon && d.noSeonbi ? { noSeonbi: true } : {}),
       planFormat: d.format,
       dedupeKeys: dedupeKeys(d),
       factStatus: d.fact.status,

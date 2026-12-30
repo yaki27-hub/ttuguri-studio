@@ -5,8 +5,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cardRefIds, seonbiPage } from '../lib/work/cardDesign'
 import { cardGenPrompt } from '../lib/work/imagegen'
+import { cardOpPrompt, cardPublishPrompt, cardsPrompt } from '../lib/work/cards'
+import { titlePrompt } from '../lib/work/cardTitles'
+import { PLAN_SAMPLE, validatePlan } from '../lib/work/plan'
 import { defaultCardNews } from '../lib/work/repo'
-import type { CharacterSettings, ImageMemo, Panel } from '../lib/work/types'
+import type { CharacterSettings, Episode, ImageMemo, Panel } from '../lib/work/types'
 
 const pages = (n: number) => Array.from({ length: n }, (_, i) => i).filter((i) => seonbiPage(i, n)).map((i) => i + 1)
 
@@ -26,4 +29,36 @@ test('표지 그림 지시문에 선비를 넣지 않고 선비 참고 그림도
   const c = { design: 'mint' as const, styleRefIds: ['style'], charRefIds: ['seonbi'] }
   assert.deepEqual(cardRefIds(c, 0, 6), { ids: ['style'], charCount: 0 })
   assert.deepEqual(cardRefIds(c, 5, 6), { ids: ['seonbi', 'style'], charCount: 1 })
+})
+
+test('선비를 끈 편: 어느 장에도 선비 그림·참고 그림이 없다', () => {
+  const s = { cardnews: { ...defaultCardNews(), design: 'mint' } } as unknown as CharacterSettings
+  const p = { productionNotes: '순록 얼굴', scene: '제목', narration: '부제' } as Panel
+  const c = { design: 'mint' as const, styleRefIds: ['style'], charRefIds: ['seonbi'] }
+  for (let i = 0; i < 6; i++) {
+    const t = cardGenPrompt(p, i, 6, s, { ratio: '4:5' } as unknown as ImageMemo, 1, 0, true)
+    assert.doesNotMatch(t, /등장인물/)
+    assert.match(t, /사람은 등장시키지 마\(선비 포함\)/)
+    assert.deepEqual(cardRefIds(c, i, 6, true), { ids: ['style'], charCount: 0 })
+  }
+})
+
+test('선비를 끈 편: 글 지시문에도 선비 장면·선비의 한마디가 없고, 켠 편은 그대로다', () => {
+  const s = { cardnews: { ...defaultCardNews(), design: 'mint' } } as unknown as CharacterSettings
+  const on = { title: '순록', originalMemo: '메모', facts: [], contentType: 'cardnews' } as unknown as Episode
+  const off = { ...on, noSeonbi: true }
+  const p = { id: 'a', scene: '제목', narration: '부제', direction: '', dialogue: '', action: '', productionNotes: '', adaptationNotes: '' } as unknown as Panel
+  const all = (ep: Episode) => [cardsPrompt(ep, s, 6, [], []), cardOpPrompt('rewrite', p, [p], ep, s, ''), cardPublishPrompt(ep, [p], [], s), titlePrompt(ep, [p], s)]
+  for (const t of all(off)) {
+    assert.match(t, /이 편은 선비 없이 만든다/)
+    assert.doesNotMatch(t, /선비의 한마디|3D 조선 선비|가능한 일이오|조선에서 왔더니|정해진 장에 나온다/)
+  }
+  for (const t of all(on)) assert.doesNotMatch(t, /선비 없이 만든다/)
+  assert.match(cardsPrompt(on, s, 6, [], []), /선비의 한마디/)
+})
+
+test('기획 JSON의 seonbi: false 를 읽는다', () => {
+  assert.equal(validatePlan({ ...PLAN_SAMPLE, seonbi: false }).draft?.noSeonbi, true)
+  assert.equal(validatePlan(PLAN_SAMPLE).draft?.noSeonbi, undefined)
+  assert.ok(validatePlan({ ...PLAN_SAMPLE, seonbi: 'no' }).issues.some((i) => i.path === 'seonbi'))
 })
