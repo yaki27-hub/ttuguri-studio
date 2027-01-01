@@ -86,3 +86,13 @@ test('진행자가 고양이(기본): 끝 두 장에 고양이가 나오고 선�
   assert.match(t, /이 계정은 조선 선비를 쓰지 않는다/)
   assert.doesNotMatch(t, /선비의 한마디|3D 조선 선비|가능한 일이오|조선에서 왔더니|조선의 선비가/)
 })
+
+test('진행자 이름: 끝 두 장 글에서만 부르고, 이름을 비우거나 진행자를 끈 편에서는 부르지 않는다', () => {
+  const mk = (extra: object) => ({ cardnews: { ...defaultCardNews(), design: 'mint', ...extra } }) as unknown as CharacterSettings
+  const ep = { contentType: 'cardnews', cardCount: 6, title: '문어', notes: '', facts: [], links: [], articles: [] } as unknown as Episode
+  const t = cardsPrompt(ep, mk({}), 6, [], [])
+  assert.match(t, /띵냥이의 한마디/)
+  assert.match(t, /띵냥이가 묻습니다/)
+  assert.match(cardsPrompt(ep, mk({ hostName: '나옹식' }), 6, [], []), /나옹식의 한마디/)
+  for (const x of [cardsPrompt(ep, mk({ hostName: '' }), 6, [], []), cardsPrompt({ ...ep, noSeonbi: true } as Episode, mk({}), 6, [], []), cardsPrompt(ep, mk({ host: 'seonbi' }), 6, [], [])]) assert.doesNotMatch(x, /띵냥이/)
+})

@@ -9,7 +9,7 @@ import { IMAGE_MEMO_FIELDS, RATIO_LABEL, buildSystem } from '@/lib/work/prompts'
 import { saver } from '@/lib/work/saver'
 import { fmtDateTime } from '@/lib/work/format'
 import type { CardDesign, CardHost, CharacterSettings, Ratio } from '@/lib/work/types'
-import { ANIMAL_SERIES, CARD_DESIGN_LABEL, CREAM_INTRO, CREAM_STYLE, EPISODE_DESIGNS, MINT_STYLE, SEODANG_BRAND, SEODANG_STYLE, HOST_LABEL, applySeodang, brandOf, designOf, hostOf, isDark, usesBrand } from '@/lib/work/cardDesign'
+import { ANIMAL_SERIES, CARD_DESIGN_LABEL, CREAM_INTRO, CREAM_STYLE, EPISODE_DESIGNS, MINT_STYLE, SEODANG_BRAND, SEODANG_STYLE, ANIMAL_NAME, HOST_LABEL, applySeodang, brandOf, designOf, hostOf, isDark, usesBrand } from '@/lib/work/cardDesign'
 import { AssetImage, CopyButton, Field, FilePick, Lightbox, ListField, Notice } from './ui'
 import { BackupButtons, SaveIndicator } from './Backup'
 import ArtGuideSettings from './ArtGuideSettings'
@@ -387,6 +387,15 @@ function CardNewsSettingsBox({ s, edit, onBig, setMsg }: { s: CharacterSettings;
               ? '인사이트(끝에서 둘째)·마지막 장 그림에 스카프를 맨 크림색 고양이가 나와요. 글에는 선비 말투를 쓰지 않아요.'
               : '인사이트(끝에서 둘째)·마지막 장 그림에 조선 선비가 나오고, 표지와 마지막 장 글에 선비 말투를 살짝 써요.'}
           </p>
+          {hostOf(c) === 'cat' && (
+            <Field
+              label="진행자 이름"
+              single
+              value={c.hostName ?? ANIMAL_NAME}
+              onChange={(v) => set({ hostName: v })}
+              hint="끝에서 둘째 장과 마지막 장 글에서만 이 이름을 불러요(예: ○○의 한마디, ○○가 묻습니다). 비워 두면 글에서 이름을 부르지 않아요. 이미 만든 글은 바뀌지 않아요."
+            />
+          )}
         </div>
       )}
       {designOf(c) === 'mint' && (() => {

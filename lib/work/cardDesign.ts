@@ -143,6 +143,8 @@ export const MINT_STYLE_V3 = {
 
 /** 민트 디자인의 진행자. 저장된 값이 없으면 고양이 */
 export const hostOf = (c: Pick<CardNewsSettings, 'host'>): CardHost => c.host ?? 'cat'
+/** 고양이 진행자의 이름 (진행자가 고양이일 때만). 비워 두면 글에서 이름을 부르지 않는다 */
+export const hostNameOf = (c: Pick<CardNewsSettings, 'host' | 'hostName'>) => (hostOf(c) === 'cat' ? (c.hostName ?? ANIMAL_NAME).trim() : '')
 export const HOST_LABEL: Record<CardHost, string> = { cat: '고양이', seonbi: '조선 선비' }
 
 /** 고양이 진행자 (민트 디자인의 사실적인 3D 질감에 맞춘다) */

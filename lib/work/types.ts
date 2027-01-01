@@ -349,6 +349,8 @@ export interface CardNewsSettings {
   charRefIds?: string[]
   /** 민트 디자인의 끝 두 장에 나오는 진행자. 없으면 고양이 */
   host?: CardHost
+  /** 고양이 진행자의 이름. 끝 두 장 글에서만 부른다. 없으면 띵냥이, 빈 문자열이면 이름을 부르지 않는다 */
+  hostName?: string
   /** 고양이 진행자 레퍼런스 (진행자가 고양이일 때 끝 두 장 그림에만 같이 보낸다) */
   catRefIds?: string[]
   /** 소재 찾기 토픽·워치리스트 (카드뉴스 채널용) */
