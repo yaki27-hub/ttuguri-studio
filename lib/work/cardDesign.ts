@@ -152,7 +152,7 @@ export const HOST_LABEL: Record<CardHost, string> = { cat: '고양이', seonbi: 
 
 /** 고양이 진행자 (민트 디자인의 사실적인 3D 질감에 맞춘다) */
 export const HOST_CAT =
-  '이 계정의 진행자 고양이(그림체와 질감은 아래 스타일과 레퍼런스를 따른다): 크림색 코리안 숏헤어, 둥근 얼굴, 호박색 큰 눈, 분홍 코, 짧은 다리, 목에 세이지 그린 스카프 하나. 그 장의 소재를 신기하게 들여다보거나 앞발로 가리킨다.'
+  '이 계정의 진행자 고양이(그림체와 질감은 아래 스타일과 레퍼런스를 따른다): 턱시도 고양이(검은 털에 흰 가슴·흰 주둥이·흰 발), 둥근 얼굴, 호박색 큰 눈, 분홍 코, 짧은 다리, 목에 세이지 그린 스카프 하나. 그 장의 소재를 신기하게 들여다보거나 앞발로 가리킨다.'
 
 /** 진행자(고양이·선비)가 나오는 장: 인사이트(끝에서 둘째) · 마지막 (4장 미만이면 마지막만). 표지에는 소재만 크게, 진행자는 넣지 않는다. off = 이 편은 진행자 끄기 */
 export const seonbiPage = (i: number, n: number, off = false) => !off && i > 0 && (i === n - 1 || (n >= 4 && i === n - 2))
@@ -181,11 +181,13 @@ export const isDark = (c: Pick<CardNewsSettings, 'design'>) => !['plain', 'mint'
 export const usesBrand = (c: Pick<CardNewsSettings, 'design'>) => designOf(c) !== 'plain'
 export const brandOf = (c: Pick<CardNewsSettings, 'brand' | 'host'>): CardBrand => {
   const cat = (c.host ?? 'cat') === 'cat'
-  const base: CardBrand = cat ? { ...SEODANG_BRAND, name: ANIMAL_NAME, handle: ANIMAL_HANDLE, ...ANIMAL_SERIES } : SEODANG_BRAND
+  const base: CardBrand = cat ? { ...SEODANG_BRAND, name: ANIMAL_NAME, handle: ANIMAL_HANDLE, series: ANIMAL_NAME, ...ANIMAL_SERIES } : SEODANG_BRAND
   const b: CardBrand = { ...base, ...c.brand }
   // 계정 이름이 예전 기본(AI 서당) 그대로이고 진행자가 고양이면 새 이름으로
   if (cat && c.brand?.name !== undefined && [SEODANG_BRAND.name, ...OLD_ANIMAL_NAMES].includes(c.brand.name)) b.name = ANIMAL_NAME
   if (cat && c.brand?.handle === SEODANG_BRAND.handle) b.handle = ANIMAL_HANDLE
+  // 연재 이름(표지 알약)이 예전 기본(어쩌다 발견) 그대로면 새 이름으로
+  if (cat && c.brand?.series === SEODANG_BRAND.series) b.series = ANIMAL_NAME
   // 예전 기본 문구 그대로 저장돼 있으면 새 콘셉트 문구로 (직접 고친 글은 그대로). 진행자가 고양이면 선비 시절 기본 문구도 예전 것으로 본다
   for (const k of ['seriesTitle', 'tagline', 'about'] as const) if (c.brand?.[k] === OLD_BRAND[k] || (cat && c.brand?.[k] === SEODANG_BRAND[k])) b[k] = base[k]
   return b

@@ -94,5 +94,5 @@ test('진행자 이름: 끝 두 장 글에서만 부르고, 이름을 비우거�
   assert.match(t, /띵냥이의 한마디/)
   assert.match(t, /띵냥이가 묻습니다/)
   assert.match(cardsPrompt(ep, mk({ hostName: '나옹식' }), 6, [], []), /나옹식의 한마디/)
-  for (const x of [cardsPrompt(ep, mk({ hostName: '' }), 6, [], []), cardsPrompt({ ...ep, noSeonbi: true } as Episode, mk({}), 6, [], []), cardsPrompt(ep, mk({ host: 'seonbi' }), 6, [], [])]) assert.doesNotMatch(x, /띵냥이/)
+  for (const x of [cardsPrompt(ep, mk({ hostName: '' }), 6, [], []), cardsPrompt({ ...ep, noSeonbi: true } as Episode, mk({}), 6, [], []), cardsPrompt(ep, mk({ host: 'seonbi' }), 6, [], [])]) assert.doesNotMatch(x, /띵냥이의 한마디|띵냥이가 묻습니다|띵냥이가 물어다/)
 })

@@ -211,7 +211,7 @@ export default function SettingsClient({ env, channel = 'toon' }: { env: Env; ch
               : 'IG_ACCESS_TOKEN / IG_USER_ID 없음'}
           </li>
           <li className={!env.instagramCard.ready ? 'bad' : env.instagramCard.daysLeft !== null && env.instagramCard.daysLeft <= 14 ? 'warn' : 'ok'}>
-            {env.instagramCard.ready ? '✓' : '✕'} 인스타그램 (어쩌다 발견 계정) —{' '}
+            {env.instagramCard.ready ? '✓' : '✕'} 인스타그램 (띵냥이 계정) —{' '}
             {env.instagramCard.ready
               ? `토큰 만료 ${env.instagramCard.expires || '미입력'}${env.instagramCard.daysLeft !== null ? ` (${env.instagramCard.daysLeft > 0 ? `${env.instagramCard.daysLeft}일 남음` : '만료됨'})` : ''}`
               : 'CARD_IG_ACCESS_TOKEN / CARD_IG_USER_ID 없음 (CARD_TOKEN_EXPIRES_AT, CARD_SINCE_DATE 도 함께)'}
@@ -294,14 +294,14 @@ function CardNewsSettingsBox({ s, edit, onBig, setMsg }: { s: CharacterSettings;
             <legend>시리즈 소개</legend>
             <p className="hint">AI가 장 구성·게시 문구를 쓸 때 이 콘셉트와 말투를 따라요. 연재 이름은 피그마 표지에도 들어가요.</p>
             <div className="row-inline wraps">
-              <Field label="연재 이름 (예: 어쩌다 발견)" single value={brandOf(c).series} onChange={(v) => set({ brand: { ...brandOf(c), series: v } })} />
+              <Field label="연재 이름 (표지 알약에 들어가요)" single value={brandOf(c).series} onChange={(v) => set({ brand: { ...brandOf(c), series: v } })} />
               <Field label="시리즈 제목" single value={brandOf(c).seriesTitle ?? ''} onChange={(v) => set({ brand: { ...brandOf(c), seriesTitle: v } })} />
             </div>
             <Field label="한 줄 태그라인" single value={brandOf(c).tagline ?? ''} onChange={(v) => set({ brand: { ...brandOf(c), tagline: v } })} />
             <Field label="소개" value={brandOf(c).about ?? ''} rows={2} onChange={(v) => set({ brand: { ...brandOf(c), about: v } })} />
-            {brandOf(c).series !== SEODANG_BRAND.series && (
-              <button type="button" className="btn small" onClick={() => set({ brand: { ...brandOf(c), ...SEODANG_BRAND, ...(hostOf(c) === 'cat' ? ANIMAL_SERIES : {}), name: brandOf(c).name, handle: brandOf(c).handle } }, true)}>
-                {hostOf(c) === 'cat' ? '‘어쩌다 발견 · 세상에 이런 동물이’로 채우기' : '‘어쩌다 발견 · 조선에서 왔더니’로 채우기'}
+            {brandOf(c).series !== (hostOf(c) === 'cat' ? ANIMAL_NAME : SEODANG_BRAND.series) && (
+              <button type="button" className="btn small" onClick={() => set({ brand: { ...brandOf(c), ...SEODANG_BRAND, ...(hostOf(c) === 'cat' ? { ...ANIMAL_SERIES, series: ANIMAL_NAME } : {}), name: brandOf(c).name, handle: brandOf(c).handle } }, true)}>
+                {hostOf(c) === 'cat' ? '‘띵냥이 · 세상에 이런 동물이’로 채우기' : '‘어쩌다 발견 · 조선에서 왔더니’로 채우기'}
               </button>
             )}
           </fieldset>
@@ -380,7 +380,7 @@ function CardNewsSettingsBox({ s, edit, onBig, setMsg }: { s: CharacterSettings;
           </select>
           <p className="hint">
             {hostOf(c) === 'cat'
-              ? '인사이트(끝에서 둘째)·마지막 장 그림에 스카프를 맨 크림색 고양이가 나와요. 글에는 선비 말투를 쓰지 않아요.'
+              ? '인사이트(끝에서 둘째)·마지막 장 그림에 스카프를 맨 턱시도 고양이가 나와요. 글에는 선비 말투를 쓰지 않아요.'
               : '인사이트(끝에서 둘째)·마지막 장 그림에 조선 선비가 나오고, 표지와 마지막 장 글에 선비 말투를 살짝 써요.'}
           </p>
           {hostOf(c) === 'cat' && (
@@ -404,7 +404,7 @@ function CardNewsSettingsBox({ s, edit, onBig, setMsg }: { s: CharacterSettings;
             <label>{who} 진행자 레퍼런스 (최대 3장 사용)</label>
             <p className="hint">
               {cat
-                ? '인사이트·마지막 장 그림을 만들 때만 같이 보내서 고양이 얼굴·털빛·무늬를 맞춰요. 넣지 않으면 글로 적은 생김새(크림색 코리안 숏헤어, 세이지 그린 스카프)만으로 그려서 편마다 조금씩 달라질 수 있어요.'
+                ? '인사이트·마지막 장 그림을 만들 때만 같이 보내서 고양이 얼굴·털빛·무늬를 맞춰요. 넣지 않으면 글로 적은 생김새(검은 털에 흰 가슴·흰 발의 턱시도 고양이, 세이지 그린 스카프)만으로 그려서 편마다 조금씩 달라질 수 있어요.'
                 : '인사이트·마지막 장 그림을 만들 때만 같이 보내서 선비 얼굴·갓·한복을 맞춰요. 정보 장에는 보내지 않아요.'}
             </p>
             <div className="thumbs">

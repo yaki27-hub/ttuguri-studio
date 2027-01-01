@@ -163,7 +163,7 @@ export async function cardRecommendPrompt({ system = '', recent = [], topics = [
   const quota = CARD_CATEGORIES.filter((c) => want[c.id]).map((c) => `${c.label}(${c.id}) ${want[c.id]}개`).join(', ');
   const prompt = `${String(system).slice(0, 3000)}
 
-[작업: 어쩌다 발견 소재 추천]
+[작업: 띵냥이 소재 추천]
 채널: 고양이를 비롯한 동물 소식과 세상의 신기한 사실을 발견하는 해외 지식 큐레이션 채널.
 보는 사람: 동물을 좋아하는 호기심 많은 20~40대. 팔로우해 두면 매일 하나씩 신기한 사실을 알게 되는 채널이 목표.
 오늘 날짜: ${new Date().toISOString().slice(0, 10)}

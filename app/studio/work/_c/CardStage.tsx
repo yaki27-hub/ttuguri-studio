@@ -111,7 +111,7 @@ export default function CardStage() {
               </option>
             ))}
           </select>
-          <p className="hint">어쩌다 발견 민트 표지의 연재 알약 옆에 카테고리별 색 라벨로 붙어요.</p>
+          <p className="hint">띵냥이 민트 표지의 연재 알약 옆에 카테고리별 색 라벨로 붙어요.</p>
         </div>
         <div className="field">
           <label htmlFor="card-style">글 구성</label>

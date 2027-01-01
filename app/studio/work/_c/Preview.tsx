@@ -182,7 +182,7 @@ function EojCard({ p, i, n, series, ep, design }: { p: Panel; i: number; n: numb
         {p.assetId ? <AssetImage id={p.assetId} alt="1장 그림" className="eoj-hero" /> : <div className="eoj-hero eoj-noimg">표지 그림</div>}
         <div className="eoj-fade" />
         <div className="eoj-cstack">
-          <span className="eoj-pill">{series || '어쩌다 발견'}</span>
+          <span className="eoj-pill">{series || '띵냥이'}</span>
           {title}
           {p.narration && (
             <span className="eoj-lead" style={cssVars(T.subtitle, '--p')}>
@@ -198,7 +198,7 @@ function EojCard({ p, i, n, series, ep, design }: { p: Panel; i: number; n: numb
   return (
     <div className="eoj">
       <i className="eoj-rule top" />
-      <span className="eoj-pill center">{series || '어쩌다 발견'}</span>
+      <span className="eoj-pill center">{series || '띵냥이'}</span>
       <div className="eoj-main">
         {title}
         <div className="eoj-body" style={{ ...cssVars(T.body, '--p', step.size), lineHeight: `calc(${step.line} * var(--p))`, gap: `calc(${step.gap} * var(--p))` }}>
@@ -237,7 +237,7 @@ function MintCard({ p, i, n, series, cat, ep, design }: { p: Panel; i: number; n
       <div className="mint-fade" />
       <div className="mint-stack">
         <span className="mint-pills">
-          <span className="mint-pill">{series || '어쩌다 발견'}</span>
+          <span className="mint-pill">{series || '띵냥이'}</span>
           {cover && cat && (
             <span className="mint-pill" style={{ background: cat.color }}>
               {cat.label}

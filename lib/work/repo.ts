@@ -682,7 +682,7 @@ export function defaultSettings(): CharacterSettings {
 
 /** 카드뉴스 계정 소개 기본값 (어쩌다 발견: 해외 지식 큐레이션) */
 export const CARD_INTRO =
-  '어쩌다 발견: 고양이를 비롯한 동물 소식과 세상의 신기한 이야기를 발견하는 해외 지식 큐레이션 계정. 보는 사람은 동물을 좋아하는 호기심 많은 20~40대, 팔로우해 두면 매일 하나씩 신기한 사실을 알게 되는 채널. 말투는 친근하고 재미있지만 과장하지 않고, 한 장에 메시지 하나. 해외 게시물 번역에서 그치지 않고 추가 조사와 팩트체크를 붙인다.'
+  '띵냥이: 고양이를 비롯한 동물 소식과 세상의 신기한 이야기를 발견하는 해외 지식 큐레이션 계정. 보는 사람은 동물을 좋아하는 호기심 많은 20~40대, 팔로우해 두면 매일 하나씩 신기한 사실을 알게 되는 채널. 말투는 친근하고 재미있지만 과장하지 않고, 한 장에 메시지 하나. 해외 게시물 번역에서 그치지 않고 추가 조사와 팩트체크를 붙인다.'
 /** 선비가 진행자이던 때의 기본 소개. 저장된 값이 이것 그대로이고 진행자가 고양이면 새 기본으로 본다 */
 export const SEONBI_CARD_INTRO =
   '어쩌다 발견: 조선의 선비가 현대 세상을 탐험하며 신기한 기술·동물·과학·세상 이야기를 발견하는 해외 지식 큐레이션 계정. 보는 사람은 호기심 많은 20~40대, 팔로우해 두면 매일 하나씩 신기한 사실을 알게 되는 채널. 말투는 친근하고 재미있지만 과장하지 않고, 한 장에 메시지 하나. 해외 게시물 번역에서 그치지 않고 추가 조사와 팩트체크를 붙인다.'
@@ -753,7 +753,7 @@ export async function getSettings(): Promise<CharacterSettings> {
   const topicsKey = (t?: { id: string; name: string; keywords: string[] }[]) => JSON.stringify((t ?? []).map((x) => [x.id, x.name, x.keywords]))
   const movedTopics = sc?.topics && topicsKey(sc.topics) === topicsKey(OLD_CARD_TOPICS) ? { topics: d.cardnews!.topics } : {}
   // 계정 소개가 선비 시절 기본 그대로이고 진행자가 고양이면 동물 뉴스 소개로 바꾼다. 직접 고친 글은 그대로 둔다
-  const movedIntro = sc && sc.host !== 'seonbi' && (moved4 as { intro?: string }).intro === undefined && sc.intro === SEONBI_CARD_INTRO ? { intro: CARD_INTRO } : {}
+  const movedIntro = sc && sc.host !== 'seonbi' && (moved4 as { intro?: string }).intro === undefined && (sc.intro === SEONBI_CARD_INTRO || sc.intro === CARD_INTRO.replace(/^띵냥이:/, '어쩌다 발견:')) ? { intro: CARD_INTRO } : {}
   // 민트 그림체가 선비 시절 기본(조선 소품) 그대로이고 진행자가 고양이면 새 그림체로 바꾼다
   const movedStyle = sc && sc.host !== 'seonbi' && !('imageStyle' in moved) && !('imageStyle' in moved4) && sc.imageStyle === MINT_STYLE_SEONBI.imageStyle ? { imageStyle: MINT_STYLE.imageStyle } : {}
   const merged = { ...d.cardnews!, ...sc, ...moved, ...moved4, ...movedTopics, ...movedIntro, ...movedStyle }

@@ -37,7 +37,7 @@ export const designOfEp = (ep: Pick<Episode, 'cardDesign'>, s: CharacterSettings
 export function renderCtxOf(ep: Episode, s: CharacterSettings): RenderCtx {
   const cn = cardSettings(s)
   const cat = categoryOf(ep.cardCategory)
-  return { design: designOfEp(ep, s), series: brandOf(cn).series || '어쩌다 발견', label: cat && { text: cat.label, color: cat.color }, ep }
+  return { design: designOfEp(ep, s), series: brandOf(cn).series || '띵냥이', label: cat && { text: cat.label, color: cat.color }, ep }
 }
 
 /** 렌더 지문 버전: 그리는 방식(배치 계산)을 바꾸면 올려서 예전 PNG를 '다시 필요'로 만든다 */

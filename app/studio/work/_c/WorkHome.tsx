@@ -321,7 +321,7 @@ export default function WorkHome({ notionReady: notionEnv, aiReady, imageReady =
   return (
     <>
       <header className="sub-top">
-        <h1>{card ? '어쩌다 발견 작업' : '작업'}</h1>
+        <h1>{card ? '띵냥이 작업' : '작업'}</h1>
         <SaveIndicator />
       </header>
 
