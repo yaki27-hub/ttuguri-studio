@@ -1,4 +1,4 @@
-import { MINT_STYLE, MINT_STYLE_SEONBI, MINT_STYLE_V3, SEODANG_BRAND, SEODANG_STYLE, designOf } from './cardDesign'
+import { CREAM_INTRO, CREAM_STYLE, MINT_STYLE, MINT_STYLE_SEONBI, MINT_STYLE_V3, SETTING_DESIGNS, SEODANG_BRAND, SEODANG_STYLE, designOf } from './cardDesign'
 import { ConflictError, broadcast, db, nowISO, uid, EPISODE_STORES } from './db'
 import type {
   Activity,
@@ -756,7 +756,20 @@ export async function getSettings(): Promise<CharacterSettings> {
   const movedIntro = sc && sc.host !== 'seonbi' && (moved4 as { intro?: string }).intro === undefined && sc.intro === SEONBI_CARD_INTRO ? { intro: CARD_INTRO } : {}
   // 민트 그림체가 선비 시절 기본(조선 소품) 그대로이고 진행자가 고양이면 새 그림체로 바꾼다
   const movedStyle = sc && sc.host !== 'seonbi' && !('imageStyle' in moved) && !('imageStyle' in moved4) && sc.imageStyle === MINT_STYLE_SEONBI.imageStyle ? { imageStyle: MINT_STYLE.imageStyle } : {}
-  return { ...d, ...saved, imageDefaults: { ...d.imageDefaults, ...saved.imageDefaults }, cardnews: { ...d.cardnews!, ...sc, ...moved, ...moved4, ...movedTopics, ...movedIntro, ...movedStyle } }
+  const merged = { ...d.cardnews!, ...sc, ...moved, ...moved4, ...movedTopics, ...movedIntro, ...movedStyle }
+  // 목록에서 뺀 디자인(크림 고양이·어두운 판·피그마 마스터·서당·기본)으로 저장돼 있으면 띵냥이 민트로 옮긴다.
+  // 그림체·규칙은 비어 있거나 예전 기본값 그대로일 때만 민트 것으로, 계정 소개는 비어 있을 때만 채운다. 직접 고친 글은 그대로 둔다
+  const oldDefault = (v: string | undefined, ...defs: string[]) => !v?.trim() || defs.includes(v)
+  const movedDesign =
+    sc && !SETTING_DESIGNS.includes(designOf(merged))
+      ? {
+          design: 'mint' as const,
+          ...(oldDefault(merged.imageStyle, SEODANG_STYLE.imageStyle, MINT_STYLE_V3.imageStyle, MINT_STYLE_SEONBI.imageStyle, CREAM_STYLE.imageStyle) ? { imageStyle: MINT_STYLE.imageStyle } : {}),
+          ...(oldDefault(merged.imageRules, SEODANG_STYLE.imageRules, MINT_STYLE_V3.imageRules, CREAM_STYLE.imageRules) ? { imageRules: MINT_STYLE.imageRules } : {}),
+          ...(oldDefault(merged.intro, CREAM_INTRO) ? { intro: CARD_INTRO } : {}),
+        }
+      : {}
+  return { ...d, ...saved, imageDefaults: { ...d.imageDefaults, ...saved.imageDefaults }, cardnews: { ...merged, ...movedDesign } }
 }
 
 export async function saveSettings(s: CharacterSettings) {

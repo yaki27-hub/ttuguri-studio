@@ -23,7 +23,7 @@ import type { CardBrand, CardDesign, CardHost, CardNewsSettings } from './types'
 export const CREAM_SERIES = '- 이 시리즈의 결대로 쓴다: 고양이와 사는 사람이 "우리 애도 그래" 하고 저장하고, 떠오르는 친구에게 보내게. 논문·공식 자료에서 확인한 사실에 우리 풀이와 집에서 해 볼 일을 붙인다.'
 
 export const CARD_DESIGN_LABEL: Record<CardDesign, string> = {
-  mint: '어쩌다 발견 민트 (모든 장 그림 · 아래 글자 · 진행자는 인사이트·마지막)',
+  mint: '띵냥이 민트 (모든 장 그림 · 아래 글자 · 띵냥이는 끝 두 장)',
   cream: '크림 고양이 (모든 장 그림 · 아래 글자 · 크림 바탕 · 모든 장에 고양이)',
   eojjeoda: '어쩌다 발견 어두운 판 (표지만 그림 · 청록 선과 알약)',
   master: '내 피그마 마스터 (파일 안 ai_title · page 컴포넌트)',
@@ -32,6 +32,9 @@ export const CARD_DESIGN_LABEL: Record<CardDesign, string> = {
   animal: '동물 미니 카드뉴스 (4:5 · 실제 사진 위 · 어두운 녹회색 · 흰 글씨)',
   animal_reel: '동물 사진 릴스 (9:16 · 사진 한 장 + 큰 제목)',
 }
+
+/** 설정에서 쓰는 디자인은 띵냥이 민트 하나. 나머지(크림 고양이·어두운 판·피그마 마스터·서당·기본)는 목록에서 뺐다. 그 디자인의 코드는 그대로 남아 있어 여기에 다시 넣으면 고를 수 있다 */
+export const SETTING_DESIGNS: CardDesign[] = ['mint']
 
 /** 편마다 고르는 템플릿 (사이트에서 PNG로 그린다. 피그마 플러그인 v10 계약에는 넣지 않는다) */
 export const EPISODE_DESIGNS: CardDesign[] = ['animal', 'animal_reel']

@@ -9,7 +9,7 @@ import { IMAGE_MEMO_FIELDS, RATIO_LABEL, buildSystem } from '@/lib/work/prompts'
 import { saver } from '@/lib/work/saver'
 import { fmtDateTime } from '@/lib/work/format'
 import type { CardDesign, CardHost, CharacterSettings, Ratio } from '@/lib/work/types'
-import { ANIMAL_SERIES, CARD_DESIGN_LABEL, CREAM_INTRO, CREAM_STYLE, EPISODE_DESIGNS, MINT_STYLE, SEODANG_BRAND, SEODANG_STYLE, ANIMAL_NAME, HOST_LABEL, applySeodang, brandOf, designOf, hostOf, isDark, usesBrand } from '@/lib/work/cardDesign'
+import { ANIMAL_SERIES, CARD_DESIGN_LABEL, CREAM_INTRO, CREAM_STYLE, EPISODE_DESIGNS, MINT_STYLE, SEODANG_BRAND, SEODANG_STYLE, ANIMAL_NAME, HOST_LABEL, SETTING_DESIGNS, applySeodang, brandOf, designOf, hostOf, isDark, usesBrand } from '@/lib/work/cardDesign'
 import { AssetImage, CopyButton, Field, FilePick, Lightbox, ListField, Notice } from './ui'
 import { BackupButtons, SaveIndicator } from './Backup'
 import ArtGuideSettings from './ArtGuideSettings'
@@ -268,14 +268,10 @@ function CardNewsSettingsBox({ s, edit, onBig, setMsg }: { s: CharacterSettings;
       </div>
       <p className="muted small">카드뉴스의 장 구성·게시 문구·이미지 생성은 인스타툰 캐릭터(뚜구리)와 그림체를 쓰지 않고 여기 값만 써요.</p>
       <div className="field">
-        <label htmlFor="cdesign">디자인 템플릿</label>
-        <select id="cdesign" value={designOf(c)} onChange={(e) => set({ design: e.target.value as CardDesign }, true)}>
-          {(Object.keys(CARD_DESIGN_LABEL) as CardDesign[]).filter((d) => !EPISODE_DESIGNS.includes(d)).map((d) => (
-            <option key={d} value={d}>
-              {CARD_DESIGN_LABEL[d]}
-            </option>
-          ))}
-        </select>
+        <label>디자인 템플릿</label>
+        <p id="cdesign">
+          <b>{CARD_DESIGN_LABEL[designOf(c)]}</b>
+        </p>
         <p className="hint">
           {designOf(c) === 'mint'
             ? '모든 장을 4:5로 꽉 채운 민트 배경 광고 사진 위, 아래 35% 여백에 연재 알약·제목(강조는 세이지 형광펜)·본문·해시태그·쪽수를 올려요. 진행자(고양이 또는 선비, 아래에서 골라요)는 인사이트(끝에서 둘째)·마지막 장 그림에만 나오고, 나머지 장은 정보 중심 사물 사진이에요. 이미지 단계의 ‘완성본 PNG 만들기’로 바로 게시 이미지를 만들고, 피그마 플러그인 v8로도 같은 배치를 만들 수 있어요.'
@@ -291,7 +287,7 @@ function CardNewsSettingsBox({ s, edit, onBig, setMsg }: { s: CharacterSettings;
       {usesBrand(c) && (
         <>
           <div className="row-inline wraps">
-            <Field label="계정 이름 (첫 단어가 청록색)" single value={brandOf(c).name} onChange={(v) => set({ brand: { ...brandOf(c), name: v } })} />
+            <Field label="계정 이름" single value={brandOf(c).name} onChange={(v) => set({ brand: { ...brandOf(c), name: v } })} />
             <Field label="@계정" single value={brandOf(c).handle} onChange={(v) => set({ brand: { ...brandOf(c), handle: v } })} />
           </div>
           <fieldset className="series-box">
