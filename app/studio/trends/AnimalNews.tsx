@@ -8,10 +8,10 @@ import { DuplicateRefError, createReference, listReferences, normalizeUrl } from
 import { onBroadcast } from '@/lib/work/db'
 import { matchTopics as matchAny } from '@/lib/topics'
 import type { Topic } from '@/lib/work/types'
-import { loadAiNews } from './actions'
+import { loadAnimalNews } from './actions'
 import { Notice } from '../work/_c/ui'
 
-type Group = 'kr' | 'global' | 'official' | 'community'
+type Group = 'kr' | 'global' | 'media' | 'science'
 interface News {
   title: string
   url: string
@@ -23,32 +23,38 @@ interface News {
 }
 
 const GROUPS: [Group, string, string][] = [
-  ['kr', '한국 뉴스', 'Google 뉴스 검색 + AI타임스'],
-  ['global', '해외 뉴스', 'Google News + The Verge + TechCrunch'],
-  ['official', '공식 발표', 'OpenAI · Google AI · Hugging Face 블로그'],
-  ['community', '커뮤니티', 'Hacker News에서 반응 높은 AI 글 (48시간)'],
+  ['kr', '한국 뉴스', 'Google 뉴스 검색 (최근 7일)'],
+  ['global', '해외 뉴스', 'Google News 검색 (최근 7일)'],
+  ['media', '동물 매체', 'The Dodo · National Geographic · ScienceDaily · Phys.org'],
+  ['science', '과학·자연', 'ScienceAlert · Live Science · Space.com · ScienceDaily'],
 ]
 
 /** 한국·해외 뉴스 검색어 묶음. 내 토픽도 칩으로 붙는다 */
 const PRESETS: { id: string; name: string; kr: string[]; en: string[] }[] = [
-  { id: 'all', name: 'AI 전체', kr: [], en: [] },
+  { id: 'all', name: '동물 전체', kr: [], en: [] },
   {
-    id: 'service',
-    name: '서비스·신기능',
-    kr: ['챗GPT', '제미나이', '클로드', '오픈AI', '앤트로픽', '퍼플렉시티', 'AI 기능', 'AI 출시', 'AI 에이전트'],
-    en: ['ChatGPT', '"Gemini AI"', '"Claude AI"', 'OpenAI', 'Anthropic', '"AI agent"', '"AI model"'],
+    id: 'cat',
+    name: '고양이',
+    kr: ['고양이', '길고양이', '반려묘'],
+    en: ['cat', 'cats', 'kitten', '"cat behavior"', 'feline'],
   },
   {
-    id: 'howto',
-    name: '활용·툴',
-    kr: ['AI 활용', '생성형 AI 활용', '업무 자동화', 'AI 툴', 'AI로 만든', '프롬프트'],
-    en: ['"AI tool"', '"AI tools"', '"AI workflow"', '"AI productivity"', '"prompt engineering"'],
+    id: 'pet',
+    name: '강아지·반려동물',
+    kr: ['강아지', '반려견', '반려동물', '유기견', '펫'],
+    en: ['dog', 'puppy', 'pets', '"pet owners"', '"animal shelter"'],
   },
   {
-    id: 'issue',
-    name: '산업·이슈',
-    kr: ['AI 규제', 'AI 기본법', 'AI 반도체', '엔비디아', '딥페이크', 'AI 일자리'],
-    en: ['"AI regulation"', 'Nvidia', '"AI chips"', 'deepfake', '"AI jobs"'],
+    id: 'wild',
+    name: '야생동물',
+    kr: ['야생동물', '멸종위기', '동물원', '철새', '고래', '곰'],
+    en: ['wildlife', '"endangered species"', 'zoo', 'whale', '"rare animal"'],
+  },
+  {
+    id: 'study',
+    name: '연구·발견',
+    kr: ['동물 연구', '동물 행동', '신종 발견', '동물 지능', '생태 연구'],
+    en: ['"animal behavior"', '"new species"', '"animal cognition"', '"study finds" animals', 'biologists'],
   },
 ]
 
@@ -62,17 +68,17 @@ const ago = (iso: string) => {
   return h < 48 ? `${h}시간 전` : `${Math.round(h / 24)}일 전`
 }
 
-export default function AiNews({ topics }: { topics: Topic[] }) {
+export default function AnimalNews({ topics }: { topics: Topic[] }) {
   const router = useRouter()
   const [group, setGroup] = useState<Group>('kr')
-  const [preset, setPreset] = useState('service')
+  const [preset, setPreset] = useState('cat')
   const [data, setData] = useState<{ items: News[]; errors: string[] }>()
   const [picked, setPicked] = useState<string[]>([])
   const [saved, setSaved] = useState<Set<string>>(new Set())
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const chips = useMemo(() => [...PRESETS.map((p) => ({ id: p.id, name: p.name })), ...topics.map((t) => ({ id: `t:${t.id}`, name: t.name }))], [topics])
+  const chips = useMemo(() => [...PRESETS.map((p) => ({ id: p.id, name: p.name })), ...topics.filter((t) => !PRESETS.some((p) => p.name === t.name)).map((t) => ({ id: `t:${t.id}`, name: t.name }))], [topics])
   const searchable = group === 'kr' || group === 'global'
 
   const terms = useMemo(() => {
@@ -86,7 +92,7 @@ export default function AiNews({ topics }: { topics: Topic[] }) {
   useEffect(() => {
     setData(undefined)
     setPicked([])
-    loadAiNews(group, terms).then((r) => setData(r as { items: News[]; errors: string[] }))
+    loadAnimalNews(group, terms).then((r) => setData(r as { items: News[]; errors: string[] }))
   }, [group, terms])
 
   const refreshSaved = () => listReferences().then((rs) => setSaved(new Set(rs.map((r) => r.url))))
@@ -115,7 +121,7 @@ export default function AiNews({ topics }: { topics: Topic[] }) {
         comments: n.comments,
         views: undefined,
         metricsAt: n.score !== undefined ? new Date().toISOString() : undefined,
-        metricsSource: n.score !== undefined ? 'Hacker News 점수' : '',
+        metricsSource: '',
         take: '',
         note: n.title,
         caption: '',
@@ -135,13 +141,13 @@ export default function AiNews({ topics }: { topics: Topic[] }) {
     const line = (n: News) => `- ${n.title}\n  출처: ${n.source}${n.at ? ` (${n.at.slice(0, 10)})` : ''} ${n.url}`
     const memo =
       list.length === 1
-        ? `[AI 소식] ${list[0].title}\n출처: ${list[0].source}${list[0].at ? ` (${list[0].at.slice(0, 10)})` : ''} ${list[0].url}\n\n기사에서 확인한 내용을 여기에 덧붙여 주세요. 장 구성은 이 메모 범위 안에서만 써요.`
-        : `[AI 소식 묶음] 이번 주 AI 소식 ${list.length}개\n${list.map(line).join('\n')}\n\n각 기사에서 확인한 핵심을 한 줄씩 덧붙여 주세요. 장 구성은 이 메모 범위 안에서만 써요.`
+        ? `[동물 소식] ${list[0].title}\n출처: ${list[0].source}${list[0].at ? ` (${list[0].at.slice(0, 10)})` : ''} ${list[0].url}\n\n기사에서 확인한 내용을 여기에 덧붙여 주세요. 장 구성은 이 메모 범위 안에서만 써요.`
+        : `[동물 소식 묶음] 이번 주 동물 소식 ${list.length}개\n${list.map(line).join('\n')}\n\n각 기사에서 확인한 핵심을 한 줄씩 덧붙여 주세요. 장 구성은 이 메모 범위 안에서만 써요.`
     try {
       const ep = await createEpisode(memo, {
         contentType: 'cardnews',
         cardCount: list.length === 1 ? 5 : Math.min(10, list.length + 2),
-        title: list.length === 1 ? list[0].title.slice(0, 40) : `이번 주 AI 소식 ${list.length}개`,
+        title: list.length === 1 ? list[0].title.slice(0, 40) : `이번 주 동물 소식 ${list.length}개`,
         titleIsAuto: false,
         links: list.map((n) => ({ id: crypto.randomUUID(), url: n.url, note: `${n.source} · ${n.title}` })),
       })
@@ -158,7 +164,7 @@ export default function AiNews({ topics }: { topics: Topic[] }) {
     setBusy(true)
     try {
       for (const n of list) {
-        await enqueue(`[AI 소식] ${n.title}\n출처: ${n.source}${n.at ? ` (${n.at.slice(0, 10)})` : ''} ${n.url}`, [n.url], {
+        await enqueue(`[동물 소식] ${n.title}\n출처: ${n.source}${n.at ? ` (${n.at.slice(0, 10)})` : ''} ${n.url}`, [n.url], {
           title: n.title.slice(0, 40),
           titleIsAuto: false,
           cardCount: 5,
@@ -174,9 +180,9 @@ export default function AiNews({ topics }: { topics: Topic[] }) {
   }
 
   return (
-    <section className="card ai-news">
+    <section className="card ai-news" aria-label="동물 소식">
       <div className="card-head">
-        <h2>📰 AI 소식</h2>
+        <h2>동물 소식</h2>
         <span className="muted small">{GROUPS.find((g) => g[0] === group)?.[2]}</span>
       </div>
       <div className="seg mini" role="tablist" aria-label="소식 종류">
@@ -258,7 +264,7 @@ export default function AiNews({ topics }: { topics: Topic[] }) {
           )
         })}
       </ul>
-      <p className="hint">체크해서 여러 개를 고르면 ‘이번 주 AI 소식’ 카드뉴스 한 편으로 묶여요. 기사 내용은 메모에 직접 덧붙여야 AI가 사실을 지어내지 않아요.</p>
+      <p className="hint">체크해서 여러 개를 고르면 ‘이번 주 동물 소식’ 카드뉴스 한 편으로 묶여요. 기사 내용은 메모에 직접 덧붙여야 AI가 사실을 지어내지 않아요.</p>
     </section>
   )
 }

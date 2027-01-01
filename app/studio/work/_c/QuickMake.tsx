@@ -229,7 +229,7 @@ export default function QuickMake({ kind = 'card', aiReady, imageReady, onChange
           <CardResult
             title={done.b?.episode.title ?? 'card'}
             slides={slides}
-            caption={done.b?.publication ? finalCaption(done.b.publication) : ''}
+            caption={done.b?.publication ? finalCaption(done.b.publication, { ep: done.b.episode, panels: done.b.panels }) : ''}
             onEdit={canEdit ? (s) => setEditId((cur) => (cur === s.panelIds[0] ? undefined : s.panelIds[0])) : undefined}
             editing={editId ? slides.find((s) => s.panelIds[0] === editId)?.id : undefined}
             captionTools={

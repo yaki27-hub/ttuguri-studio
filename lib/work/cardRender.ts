@@ -6,7 +6,7 @@
  */
 import { deleteAssetIfUnused, getAsset, newSlide, putAsset, saveSlides } from './repo'
 import type { CardDesign, Panel, Slide } from './types'
-import { MINT } from './cardDesign'
+import { mintLike, mintPalette } from './cardDesign'
 import { ANIMAL, animalTitle, eojBodySteps, eojCoverTitleLeading, eojCoverTitleSize, fontOf, loadTypoFonts, typoAll, type ResolvedStyle, type TypoAlign } from './cardTypo'
 import { nextAlt, renderKeyOf, type RenderCtx } from './cardSync'
 
@@ -431,6 +431,7 @@ async function renderMint(p: Panel, i: number, n: number, ctx: RenderCtx): Promi
   const label = ctx.label
   const TY = typoAll(ctx.design, ctx.ep, p)
   const L = MINT_LAYOUT
+  const PAL = mintPalette(ctx.design)
   const W = RENDER_W
   const H = RENDER_H
   const c = document.createElement('canvas')
@@ -444,7 +445,7 @@ async function renderMint(p: Panel, i: number, n: number, ctx: RenderCtx): Promi
   const src = p.action.trim()
   let overflow = false
 
-  g.fillStyle = MINT.bg
+  g.fillStyle = PAL.bg
   g.fillRect(0, 0, W, H)
   const img = await heroOf(p)
   if (img) {
@@ -453,11 +454,11 @@ async function renderMint(p: Panel, i: number, n: number, ctx: RenderCtx): Promi
   }
   // 아래 글 자리: 민트로 서서히 덮는다 (그림 아래가 비어 있지 않아도 읽히게)
   const grad = g.createLinearGradient(0, L.fadeTop, 0, L.fadeFull)
-  grad.addColorStop(0, 'rgba(217,238,230,0)')
-  grad.addColorStop(1, `rgba(217,238,230,${L.fadeAlpha})`)
+  grad.addColorStop(0, `rgba(${PAL.rgb},0)`)
+  grad.addColorStop(1, `rgba(${PAL.rgb},${L.fadeAlpha})`)
   g.fillStyle = grad
   g.fillRect(0, L.fadeTop, W, L.fadeFull - L.fadeTop)
-  g.fillStyle = `rgba(217,238,230,${L.fadeAlpha})`
+  g.fillStyle = `rgba(${PAL.rgb},${L.fadeAlpha})`
   g.fillRect(0, L.fadeFull, W, H - L.fadeFull)
 
   // 맨 아래 줄: 해시태그(없으면 출처) · 쪽수
@@ -518,16 +519,16 @@ async function renderMint(p: Panel, i: number, n: number, ctx: RenderCtx): Promi
     draw(g, title, L.X, y)
     y -= T.gapPill
   }
-  const sp = pill(g, series, 1, { x: L.X, y: y - 44 }, { bg: MINT.deep, ink: MINT.ivory, minW: 0 })
+  const sp = pill(g, series, 1, { x: L.X, y: y - 44 }, { bg: PAL.pill, ink: PAL.pillInk, minW: 0 })
   // 표지: 연재 알약 옆에 카테고리 라벨 (색만 카테고리별)
-  if (cover && label) pill(g, label.text, 1, { x: L.X + sp.w + 12, y: y - 44 }, { bg: label.color, ink: MINT.ivory, minW: 0 })
+  if (cover && label) pill(g, label.text, 1, { x: L.X + sp.w + 12, y: y - 44 }, { bg: label.color, ink: PAL.pillInk, minW: 0 })
 
   const blob = await new Promise<Blob>((res, rej) => c.toBlob((x) => (x ? res(x) : rej(new Error('PNG를 만들지 못했어요.'))), 'image/png'))
   return { panelId: p.id, blob, overflow, renderKey: renderKeyOf(p, i, n, ctx) }
 }
 
 /** PNG로 바로 만들 수 있는 디자인 */
-export const canRender = (d: CardDesign) => d === 'mint' || d === 'eojjeoda' || d === 'animal' || d === 'animal_reel'
+export const canRender = (d: CardDesign) => mintLike(d) || d === 'eojjeoda' || d === 'animal' || d === 'animal_reel'
 
 /* ───────── 동물 템플릿 (명세 5.1 · 5.3) ─────────
  * 이미지와 글자는 독립 레이어: 사진(장 그림)은 그대로 두고 글 레이어만 그 위·아래에 그린다.
@@ -681,7 +682,7 @@ export async function renderCards(ctx: RenderCtx, panels: Panel[], all: Panel[] 
   const text = panels.map((p) => [p.scene, p.narration, p.direction, p.dialogue, p.action].join(' ')).join(' ') + ctx.series + (ctx.label?.text ?? '') + '출처 · 0123456789/'
   await loadFonts(text, panels.flatMap((p) => Object.values(typoAll(ctx.design, ctx.ep, p))))
   const out: RenderedCard[] = []
-  const mint = ctx.design === 'mint'
+  const mint = mintLike(ctx.design)
   const animal = ctx.design === 'animal' || ctx.design === 'animal_reel'
   for (const p of panels) {
     const i = all.findIndex((x) => x.id === p.id)

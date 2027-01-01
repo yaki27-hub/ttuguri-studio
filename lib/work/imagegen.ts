@@ -6,7 +6,7 @@
  * - 문구는 "뜻 참고용"으로만 주고, 글자·숫자·말풍선·간판·UI 글씨를 모두 금지한다.
  * - 한 장면, 한 칸, 테두리·칸 나누기 금지를 맨 앞과 맨 뒤에 두 번 적는다.
  */
-import { SEONBI, coverOnlyImage, designOf, isDark, seonbiPage } from './cardDesign'
+import { HOST_CAT, SEONBI, coverOnlyImage, designOf, hostOf, isDark, seonbiPage } from './cardDesign'
 import { CARD_ROLE_LABEL, cardRole, cardSettings } from './cards'
 import { RATIO_LABEL } from './prompts'
 import { SHOT_CAMERA, SHOT_LABEL } from './shots'
@@ -25,6 +25,7 @@ const noMascot = (t: string, s: CharacterSettings) => (s.characterName ? t.split
 export function cardGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings, memo: ImageMemo, refCount = 0, charCount = 0, noSeonbi = false) {
   const c = cardSettings(s)
   if (designOf(c) === 'mint') return mintGenPrompt(p, i, count, s, refCount, charCount, noSeonbi)
+  if (designOf(c) === 'cream') return creamGenPrompt(p, i, count, s, refCount)
   const role = cardRole(i, count)
   const space =
     coverOnlyImage(c)
@@ -72,7 +73,9 @@ function mintGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings,
     '',
     `찍을 것: ${noMascot(p.productionNotes.trim(), s) || '아래 내용의 핵심을 한눈에 보여주는 사물이나 장면 하나'}`,
     `(뜻 참고용 — 이 문장을 그림에 쓰지 말 것) 이 장의 내용: ${[p.scene, p.narration].filter((x) => x.trim()).join(' / ') || '(미정)'}`,
-    seonbi
+    seonbi && hostOf(c) === 'cat'
+      ? `진행자: ${HOST_CAT} 정확히 1마리. 사람은 등장시키지 마(선비 포함). 이 장의 소재가 고양이여도 진행자와 헷갈리지 않게, 스카프를 맨 쪽이 진행자야.${charCount ? ` 함께 보낸 이미지 중 앞 ${charCount}장이 이 고양이 레퍼런스야 — 얼굴·털빛·무늬·스카프를 그대로 유지해.` : ''}`
+      : seonbi
       ? `등장인물: ${SEONBI} 정확히 1명. 실사 광고 모델처럼 사실적으로.${charCount ? ` 함께 보낸 이미지 중 앞 ${charCount}장이 이 선비 레퍼런스야 — 얼굴·갓·한복을 그대로 유지해.` : ''}`
       : '사람은 등장시키지 마(선비 포함). 정보를 보여주는 사물·장치·동물 중심의 사실적인 3D 오브젝트 사진.',
     c.imageStyle.trim() && `스타일·톤: ${c.imageStyle.trim().replace(/\n/g, ' ')}`,
@@ -80,6 +83,33 @@ function mintGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings,
     styleCount > 0 ? `${charCount ? `나머지 ${styleCount}장은` : `함께 보낸 이미지 ${styleCount}장은`} 색감·조명 참고용이야. 색·빛·질감만 따르고, 그 안의 내용·인물·글자·구도는 따라 하지 마.` : '',
     '',
     `다시 한 번: 4:5 세로, 아래 35%는 빈 민트 여백, 글자 금지.`,
+  ]
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+/**
+ * '크림 고양이': 4:5 꽉 찬 플랫 일러스트. 주인공은 위쪽, 아래 35%는 글이 올라갈 크림 바탕.
+ * 선비는 없다. 모든 장에 같은 크림색 고양이가 나오고, 강아지 비교 장은 같은 그림체의 강아지를 곁에 둔다.
+ */
+function creamGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings, refCount: number) {
+  const c = cardSettings(s)
+  const role = cardRole(i, count)
+  return [
+    `인스타그램 카드뉴스 ${i + 1}장(${CARD_ROLE_LABEL[role]})의 배경 그림. 비율 4:5 세로 (1080×1350).`,
+    ONE_FRAME,
+    NO_TEXT,
+    '구도: 주인공은 위쪽 60% 안에 두고, 아래쪽 35%는 크림색(#FAF6F0) 바탕만 이어지게 깨끗이 비워 둬(제목·본문이 올라가). 아래 여백에 사물·그림자 끝자락이 걸치지 않게.',
+    '',
+    `그릴 것: ${noMascot(p.productionNotes.trim(), s) || '아래 내용을 몸짓으로 보여 주는 크림색 고양이 한 마리'}`,
+    `(뜻 참고용 — 이 문장을 그림에 쓰지 말 것) 이 장의 내용: ${[p.scene, p.narration].filter((x) => x.trim()).join(' / ') || '(미정)'}`,
+    '주인공: 둥글고 귀여운 크림색 코리안 숏헤어 고양이. 모든 장에서 같은 생김새(둥근 얼굴, 크림색 털, 짧은 다리). 강아지나 사람이 필요한 장은 같은 그림체로 곁에 두되 사람은 손이나 뒷모습 정도로 단순하게. 조선 선비는 넣지 마.',
+    c.imageStyle.trim() && `Style lock: ${c.imageStyle.trim().replace(/\n/g, ' ')}`,
+    c.imageRules.trim() && `지킬 것:\n${c.imageRules.trim().split('\n').map((l) => `- ${l.trim().replace(/^[-•·]\s*/, '')}`).join('\n')}`,
+    refCount ? `함께 보낸 이미지 ${refCount}장은 그림체·색감 참고용이야. 색·선·질감만 따르고, 그 안의 내용·인물·글자·구도는 따라 하지 마.` : '',
+    '',
+    '다시 한 번: 4:5 세로, 아래 35%는 빈 크림 바탕, 글자 금지.',
   ]
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')

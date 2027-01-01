@@ -581,6 +581,14 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12p
 .mint-foot { left: calc(72 * var(--m)); top: calc(1262 * var(--m)); width: calc(936 * var(--m)); display: flex; justify-content: space-between; gap: 8px; font-size: calc(26 * var(--m)); font-weight: 500; line-height: calc(30 * var(--m)); color: #244B43; }
 .mint-foot .dim { color: #4F7A70; }
 .mint-foot span:last-child { font-size: calc(36 * var(--m)); }
+/* 크림 고양이: 배치는 민트 그대로, 색만 (lib/work/cardDesign CREAM 과 같은 값) */
+.mint.cream { background: #FAF6F0; color: #4A3428; }
+.mint.cream .mint-noimg { color: #C9704F; }
+.mint.cream .mint-fade { background: linear-gradient(180deg, rgba(250,246,240,0) 0, rgba(250,246,240,.92) calc(240 * var(--m)), rgba(250,246,240,.92) 100%); }
+.mint.cream .mint-pill { background: #4A3428; color: #FAF6F0; }
+.mint.cream .mint-title mark { background: linear-gradient(180deg, transparent 48%, rgba(201,112,79,.35) 48%, rgba(201,112,79,.35) 88%, transparent 88%); }
+.mint.cream .mint-src, .mint.cream .mint-foot .dim { color: #8A6F60; }
+.mint.cream .mint-foot { color: #4A3428; }
 .q-daily { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line, #ddd); }
 .q-daily .check { margin-top: 0; }
 .q-daily .hint { flex-basis: 100%; margin: 0; }
@@ -650,14 +658,6 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12p
 .result-strip li { position: relative; flex: none; width: 160px; scroll-snap-align: start; }
 .result-img { width: 160px; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 10px; display: block; background: var(--surface-2); border: 1px solid var(--line); }
 .result-no { position: absolute; left: 6px; top: 6px; min-width: 20px; height: 20px; padding: 0 6px; display: grid; place-items: center; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 700; pointer-events: none; }
-.result-caption { margin-top: 10px; }
-.result-caption .body-text { max-height: 220px; overflow: auto; }
-.home-fold { margin-bottom: 16px; }
-.home-fold > summary { cursor: pointer; padding: 12px 16px; border: 1px dashed var(--line); border-radius: var(--radius, 14px); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.home-fold > summary:hover { border-color: var(--accent); }
-.home-fold[open] > summary { margin-bottom: 12px; border-style: solid; }
-
-/* 슬라이드 PNG가 없거나 낡았을 때 실시간 합성 미리보기 */
 .result-strip li.on .result-img { outline: 3px solid var(--accent); outline-offset: -3px; }
 .result-edit { margin-top: 6px; }
 .quick-edit { margin-top: 6px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
@@ -665,9 +665,17 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12p
 .quick-edit .card-head > b, .quick-edit .card-head > .btn { flex: none; }
 .quick-edit .field:first-of-type { margin-top: 8px; }
 .quick-edit textarea { width: 100%; }
-.pv-live { position: relative; container-type: inline-size; }
+.result-caption { margin-top: 10px; }
 .result-caption .card-head .row-inline { margin-top: 0; }
 .result-caption .quick-edit { margin: 8px 0; }
+.result-caption .body-text { max-height: 220px; overflow: auto; }
+.home-fold { margin-bottom: 16px; }
+.home-fold > summary { cursor: pointer; padding: 12px 16px; border: 1px dashed var(--line); border-radius: var(--radius, 14px); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.home-fold > summary:hover { border-color: var(--accent); }
+.home-fold[open] > summary { margin-bottom: 12px; border-style: solid; }
+
+/* 슬라이드 PNG가 없거나 낡았을 때 실시간 합성 미리보기 */
+.pv-live { position: relative; container-type: inline-size; }
 .pv-state { position: absolute; left: 6px; top: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255,255,255,.92); color: #6b5e4f; }
 .pv-state.stale { background: #fbf0dc; color: #8a5a12; }
 
@@ -767,3 +775,6 @@ fieldset:has(> legend.sr-only) { position: relative; min-width: 0; }
 .photo-pick:disabled { cursor: default; }
 .photo-num { position: absolute; top: 6px; left: 6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; }
 .photo-blind { display: grid; place-items: center; width: 100%; height: 100%; padding: 6px; color: var(--muted); font-size: 12px; }
+
+.more-downloads > summary { cursor: pointer; color: var(--muted); }
+.more-downloads > .stack { margin-top: 8px; }

@@ -9,7 +9,7 @@
  *   - 외부 사진을 쓰는데 사진 이용권이 확인 전·사용 불가
  *   - 어쩌다발견 소재인데 사실 확인이 끝나지 않음
  *   - 외부 사진 허가는 있는데 출처 표기가 없음
- *   - AI 생성·재현 이미지인데 그렇다는 표시가 글·캡션 어디에도 없음
+ *   - AI 생성·재현 이미지인데 그렇다는 표시가 글·캡션 어디에도 없음 (캡션이 있으면 끝에 자동으로 붙는다)
  *   - 완성본 PNG가 없거나 예전 글 기준 (사이트가 그리는 템플릿)
  * 이 모듈은 DOM을 쓰지 않는다 (단위 테스트 가능).
  */
@@ -86,6 +86,41 @@ export function withOrigin(media: PlanMedia[] | undefined, origin: MediaOrigin):
   return [...rest, { slot: 'all', origin, sourceUrl: null, credit: null, rights: origin === 'external' ? 'unknown' : 'allowed', evidence: null, ai: origin === 'ai' }]
 }
 
+/** AI 그림을 섞어 썼다는 표시를 담는 자리 (편 전체 출처 'all'과 따로 둔다) */
+const AI_MIX_SLOT = 'ai-mix'
+
+/** 가져온 사진이 주인데 AI로 만든 그림도 섞어 썼는지 */
+export const hasAiMix = (ep: Episode) => (ep.media ?? []).some((m) => m.slot !== 'all' && (m.ai || m.origin === 'ai'))
+
+/** 'AI 그림도 섞어 썼어요' 켜고 끄기 (다른 자리 정보는 보존) */
+export function withAiMix(media: PlanMedia[] | undefined, on: boolean): PlanMedia[] {
+  const rest = (media ?? []).filter((x) => x.slot !== AI_MIX_SLOT)
+  return on ? [...rest, { slot: AI_MIX_SLOT, origin: 'ai', sourceUrl: null, credit: null, rights: 'allowed', evidence: null, ai: true }] : rest
+}
+
+export const AI_NOTE = '*본 콘텐츠는 AI 생성 이미지를 활용했습니다.'
+const ILLUST_NOTE = '*이미지는 재현 일러스트입니다.'
+
+/**
+ * 캡션 맨 끝에 붙일 이미지 표기. 그림이 들어간 편에만 붙는다.
+ *   - 가져온 사진: "사진 @계정" (media에 적힌 권리자)
+ *   - AI 생성(전부든 섞어 썼든): AI 생성 이미지 문구
+ *   - 재현 일러스트: 재현 일러스트 문구
+ * 캡션에 이미 같은 내용이 있으면 빼고 돌려준다.
+ */
+export function imageNote(ep: Episode, panels: Panel[], caption = ''): string[] {
+  if (!panels.some((p) => !!p.assetId)) return []
+  const origin = imageOrigin(ep)
+  const out: string[] = []
+  if (origin === 'external') {
+    const credits = [...new Set((ep.media ?? []).filter((m) => m.origin === 'external' && m.credit?.trim()).map((m) => m.credit!.trim().replace(/^사진\s*/, '')))].filter((c) => c && !caption.includes(c))
+    if (credits.length) out.push(`사진 ${credits.join(', ')}`)
+  }
+  if ((origin === 'ai' || (origin === 'external' && hasAiMix(ep))) && !/AI\s*(로\s*)?생성/i.test(caption)) out.push(AI_NOTE)
+  if (origin === 'illustration' && !/재현\s*일러스트/.test(caption)) out.push(ILLUST_NOTE)
+  return out
+}
+
 const AI_MARK = /(AI|인공지능|생성\s*이미지|생성형|재현|일러스트|그림으로\s*재구성|이미지는\s*연출)/i
 
 export interface Blocker {
@@ -122,9 +157,10 @@ export function review(input: ReviewInput): Review {
     const credited = panels.some((p) => p.action.trim()) || (ep.media ?? []).some((m) => m.origin === 'external' && m.credit?.trim())
     if (!credited) blockers.push({ id: 'credit', message: '사진 출처(권리자) 표기가 없어요. 사진이 있는 장의 ‘출처’ 칸에 적어 주세요.' })
   }
-  if (animal && hasImages && (origin === 'ai' || origin === 'illustration')) {
-    const text = [...panels.flatMap((p) => [p.scene, p.narration, p.action]), pub ? finalCaption(pub) : ''].join('\n')
-    if (!AI_MARK.test(text)) blockers.push({ id: 'ai-label', message: `${ORIGIN_LABEL[origin]} 이미지라는 표시가 없어요. 출처 칸이나 캡션에 ‘AI 생성 이미지’·‘재현 일러스트’처럼 적어 주세요.` })
+  const aiLike = origin === 'ai' || origin === 'illustration' || (external && hasAiMix(ep))
+  if (animal && hasImages && aiLike) {
+    const text = [...panels.flatMap((p) => [p.scene, p.narration, p.action]), pub ? finalCaption(pub, { ep, panels }) : ''].join('\n')
+    if (!AI_MARK.test(text)) blockers.push({ id: 'ai-label', message: `${ORIGIN_LABEL[origin === 'external' ? 'ai' : origin]} 이미지라는 표시가 없어요. 출처 칸이나 캡션에 ‘AI 생성 이미지’·‘재현 일러스트’처럼 적어 주세요.` })
   }
   if (images && images.length) {
     const bad = images.map((s, i) => (s === 'missing' || s === 'stale' ? i + 1 : 0)).filter(Boolean)
@@ -136,7 +172,7 @@ export function review(input: ReviewInput): Review {
   const required: ReviewCheckId[] = ['read', 'text', 'identity']
   if (animal || ep.contentType === 'cardnews') required.unshift('fact')
   if (external) required.splice(1, 0, 'rights')
-  if (hasImages && (origin === 'ai' || origin === 'illustration') && animal) required.push('ai')
+  if (hasImages && aiLike && animal) required.push('ai')
 
   const approved = !!ep.approval && ep.approval.rev === rev
   return { rev, approved, staleApproval: !!ep.approval && !approved, blockers, required, origin, hasImages }

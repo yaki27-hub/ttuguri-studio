@@ -12,7 +12,7 @@ import { loadTrending, loadWatchlist, translatePost } from './actions'
 import { episodeFromTranslation, type Translation } from '@/lib/work/translated'
 import { matchTopics as matchAny } from '@/lib/topics'
 import { Notice } from '../work/_c/ui'
-import AiNews from './AiNews'
+import AnimalNews from './AnimalNews'
 import HookLibrary from './HookLibrary'
 import AccountAnalysis from './AccountAnalysis'
 import SeasonCalendar from './SeasonCalendar'
@@ -79,7 +79,7 @@ export default function TrendsClient({ igReady, channel = 'toon' }: { igReady: b
         </button>
       </header>
       <p className="muted small intro">
-        {card ? '오늘 AI 소식, 뜨는 검색어, 지켜보는 AI 계정의 새 게시물을 한곳에서 봐요.' : '오늘 뜨는 검색어와 지켜보는 인스타툰 계정의 새 게시물을 한곳에서 봐요.'} 마음에 드는 게시물은 ⭐로 레퍼런스 보드에 담고, 거기서 뜯어보기 → 변주로 이어가세요.
+        {card ? '오늘 동물 소식, 뜨는 검색어, 지켜보는 동물 계정의 새 게시물을 한곳에서 봐요.' : '오늘 뜨는 검색어와 지켜보는 인스타툰 계정의 새 게시물을 한곳에서 봐요.'} 마음에 드는 게시물은 ⭐로 레퍼런스 보드에 담고, 거기서 뜯어보기 → 변주로 이어가세요.
       </p>
       {settings && (
         <>
@@ -90,7 +90,7 @@ export default function TrendsClient({ igReady, channel = 'toon' }: { igReady: b
           </div>
           <div className="finder-watch">
             {!card && <DailyReport />}
-            {card ? <AiNews topics={topics} /> : <HookLibrary />}
+            {card ? <AnimalNews topics={topics} /> : <HookLibrary />}
             <WatchSection igReady={igReady} watch={watch} topics={topics} channel={channel} onWatch={(w) => patchSettings({ watchlist: w })} />
             {card && <AccountAnalysis igReady={igReady} watch={watch} onWatch={(w) => patchSettings({ watchlist: w })} />}
           </div>

@@ -1,4 +1,4 @@
-import { MINT_STYLE, MINT_STYLE_V3, SEODANG_BRAND, SEODANG_STYLE, designOf } from './cardDesign'
+import { MINT_STYLE, MINT_STYLE_SEONBI, MINT_STYLE_V3, SEODANG_BRAND, SEODANG_STYLE, designOf } from './cardDesign'
 import { ConflictError, broadcast, db, nowISO, uid, EPISODE_STORES } from './db'
 import type {
   Activity,
@@ -551,6 +551,7 @@ export async function referencedAssetIds() {
     st.referenceAssetIds.forEach((x) => ids.add(x))
     st.cardnews?.styleRefIds?.forEach((x) => ids.add(x))
     st.cardnews?.charRefIds?.forEach((x) => ids.add(x))
+    st.cardnews?.catRefIds?.forEach((x) => ids.add(x))
   }
   return ids
 }
@@ -681,6 +682,9 @@ export function defaultSettings(): CharacterSettings {
 
 /** 카드뉴스 계정 소개 기본값 (어쩌다 발견: 해외 지식 큐레이션) */
 export const CARD_INTRO =
+  '어쩌다 발견: 고양이를 비롯한 동물 소식과 세상의 신기한 이야기를 발견하는 해외 지식 큐레이션 계정. 보는 사람은 동물을 좋아하는 호기심 많은 20~40대, 팔로우해 두면 매일 하나씩 신기한 사실을 알게 되는 채널. 말투는 친근하고 재미있지만 과장하지 않고, 한 장에 메시지 하나. 해외 게시물 번역에서 그치지 않고 추가 조사와 팩트체크를 붙인다.'
+/** 선비가 진행자이던 때의 기본 소개. 저장된 값이 이것 그대로이고 진행자가 고양이면 새 기본으로 본다 */
+export const SEONBI_CARD_INTRO =
   '어쩌다 발견: 조선의 선비가 현대 세상을 탐험하며 신기한 기술·동물·과학·세상 이야기를 발견하는 해외 지식 큐레이션 계정. 보는 사람은 호기심 많은 20~40대, 팔로우해 두면 매일 하나씩 신기한 사실을 알게 되는 채널. 말투는 친근하고 재미있지만 과장하지 않고, 한 장에 메시지 하나. 해외 게시물 번역에서 그치지 않고 추가 조사와 팩트체크를 붙인다.'
 const OLD_CARD_INTRO = 'AI 활용법과 새 소식을 직장인이 바로 써먹을 수 있게 정리하는 정보 카드뉴스 계정. 말투는 친근하지만 과장하지 않고, 한 장에 메시지 하나.'
 
@@ -698,6 +702,13 @@ export function defaultCardNews(): CardNewsSettings {
 }
 
 export const CARD_TOPICS = [
+  { id: 'cat', name: '고양이', keywords: ['고양이', '길고양이', '반려묘', '캣맘', '냥이', '캣타워', '그루밍', '골골송'] },
+  { id: 'pet', name: '강아지·반려동물', keywords: ['강아지', '반려견', '반려동물', '유기견', '유기묘', '입양', '펫', '산책', '동물병원', '수의사'] },
+  { id: 'wild', name: '야생동물·자연', keywords: ['야생동물', '멸종위기', '동물원', '철새', '고래', '곰', '판다', '수달', '문어', '신종', '생태'] },
+]
+
+/** 예전 기본 주제 (AI 뉴스 채널 시절). 저장된 값이 이것 그대로면 새 기본(동물)으로 본다 */
+export const OLD_CARD_TOPICS = [
   { id: 'ai-service', name: 'AI 서비스', keywords: ['AI', '인공지능', '챗GPT', 'ChatGPT', 'OpenAI', '오픈AI', '제미나이', 'Gemini', '클로드', 'Claude', '앤트로픽', '그록', '퍼플렉시티', '코파일럿', '딥시크', '엔비디아', '하이퍼클로바', '뤼튼'] },
   { id: 'ai-tools', name: '생성 AI 도구', keywords: ['미드저니', '나노바나나', '소라', 'Sora', '비오', 'Veo', '런웨이', '클링', '히그스필드', '수노', '일레븐랩스', '캔바', '노트북LM'] },
   { id: 'ai-issue', name: 'AI 이슈', keywords: ['AI 규제', 'AI 기본법', '딥페이크', '저작권', '일자리', '반도체', '데이터센터', '개인정보'] },
@@ -733,12 +744,19 @@ export async function getSettings(): Promise<CharacterSettings> {
     sc && (sc2.designV ?? 0) < 4
       ? {
           designV: 4,
-          ...(oldStyle(sc2.intro, OLD_CARD_INTRO) ? { intro: CARD_INTRO } : {}),
+          ...(oldStyle(sc2.intro, OLD_CARD_INTRO) ? { intro: sc2.host === 'seonbi' ? SEONBI_CARD_INTRO : CARD_INTRO } : {}),
           ...(designOf(sc2) === 'mint' && oldStyle(sc2.imageStyle, MINT_STYLE_V3.imageStyle) ? { imageStyle: MINT_STYLE.imageStyle } : {}),
           ...(designOf(sc2) === 'mint' && oldStyle(sc2.imageRules, MINT_STYLE_V3.imageRules) ? { imageRules: MINT_STYLE.imageRules } : {}),
         }
       : {}
-  return { ...d, ...saved, imageDefaults: { ...d.imageDefaults, ...saved.imageDefaults }, cardnews: { ...d.cardnews!, ...sc, ...moved, ...moved4 } }
+  // 주제 키워드가 예전 기본(AI 세 묶음) 그대로면 동물 주제로 바꾼다. 하나라도 고쳤으면 그대로 둔다
+  const topicsKey = (t?: { id: string; name: string; keywords: string[] }[]) => JSON.stringify((t ?? []).map((x) => [x.id, x.name, x.keywords]))
+  const movedTopics = sc?.topics && topicsKey(sc.topics) === topicsKey(OLD_CARD_TOPICS) ? { topics: d.cardnews!.topics } : {}
+  // 계정 소개가 선비 시절 기본 그대로이고 진행자가 고양이면 동물 뉴스 소개로 바꾼다. 직접 고친 글은 그대로 둔다
+  const movedIntro = sc && sc.host !== 'seonbi' && (moved4 as { intro?: string }).intro === undefined && sc.intro === SEONBI_CARD_INTRO ? { intro: CARD_INTRO } : {}
+  // 민트 그림체가 선비 시절 기본(조선 소품) 그대로이고 진행자가 고양이면 새 그림체로 바꾼다
+  const movedStyle = sc && sc.host !== 'seonbi' && !('imageStyle' in moved) && !('imageStyle' in moved4) && sc.imageStyle === MINT_STYLE_SEONBI.imageStyle ? { imageStyle: MINT_STYLE.imageStyle } : {}
+  return { ...d, ...saved, imageDefaults: { ...d.imageDefaults, ...saved.imageDefaults }, cardnews: { ...d.cardnews!, ...sc, ...moved, ...moved4, ...movedTopics, ...movedIntro, ...movedStyle } }
 }
 
 export async function saveSettings(s: CharacterSettings) {

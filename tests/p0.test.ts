@@ -5,7 +5,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { PLAN_SAMPLE, dedupeKeys, inboxToPlan, normalizeUrl, parsePlanText, planRights, validatePlan } from '../lib/work/plan'
-import { approvalFor, assertExportable, canApprove, contentRev, exportName, imageOrigin, review, withOrigin } from '../lib/work/approval'
+import { AI_NOTE, approvalFor, assertExportable, canApprove, contentRev, exportName, hasAiMix, imageOrigin, review, withAiMix, withOrigin } from '../lib/work/approval'
+import { finalCaption } from '../lib/work/zip'
 import { designForFormat, episodeKeys } from '../lib/work/draftCreate'
 import { typoAll } from '../lib/work/cardTypo'
 import { renderKeyOf } from '../lib/work/cardSync'
@@ -129,12 +130,35 @@ test('T08 AI 생성 이미지 표시 누락 → 실패, 표시하면 통과', ()
   f.ep.factStatus = 'verified'
   f.ep.media = withOrigin(f.ep.media, 'ai')
   assert.equal(imageOrigin(f.ep), 'ai')
-  let r = review({ ...f, images: [...f.images] })
+  // 캡션이 아직 없으면 표시도 없다 → 막힘
+  let r = review({ ...f, pub: undefined, images: [...f.images] })
   assert.deepEqual(r.blockers.map((b) => b.id), ['ai-label'])
   assert.ok(r.required.includes('ai'))
-  f.pub = { ...f.pub, caption: '귀여운 고양이 (AI 생성 이미지)' }
+  // 캡션이 있으면 끝에 AI 문구가 자동으로 붙어 통과
   r = review({ ...f, images: [...f.images] })
   assert.deepEqual(r.blockers, [])
+  assert.ok(finalCaption(f.pub, { ep: f.ep, panels: f.panels }).endsWith(AI_NOTE))
+  // 이미 적어 둔 캡션에는 다시 붙이지 않는다
+  f.pub = { ...f.pub, caption: '귀여운 고양이 (AI 생성 이미지)' }
+  assert.ok(!finalCaption(f.pub, { ep: f.ep, panels: f.panels }).includes(AI_NOTE))
+})
+
+test('가져온 사진과 AI 그림을 섞은 편: 캡션 끝에 사진 출처와 AI 문구가 함께 붙고, 그림이 없으면 아무것도 안 붙는다', () => {
+  const f = fixture()
+  f.ep.photoRights = '공식 사용 허용'
+  f.ep.factStatus = 'verified'
+  f.ep.media = [{ slot: 'hero', origin: 'external', sourceUrl: 'https://zoo.example/a.jpg', credit: '사진 @seoul_zoo', rights: 'allowed', evidence: null, ai: false }]
+  assert.equal(finalCaption(f.pub, { ep: f.ep, panels: f.panels }), '귀여운 고양이\n\n#고양이\n\n사진 @seoul_zoo')
+  f.ep.media = withAiMix(f.ep.media, true)
+  assert.equal(imageOrigin(f.ep), 'external')
+  assert.ok(hasAiMix(f.ep))
+  assert.equal(finalCaption(f.pub, { ep: f.ep, panels: f.panels }), `귀여운 고양이\n\n#고양이\n\n사진 @seoul_zoo\n${AI_NOTE}`)
+  const r = review({ ...f, images: [...f.images] })
+  assert.deepEqual(r.blockers, [])
+  assert.ok(r.required.includes('rights') && r.required.includes('ai'))
+  assert.equal(hasAiMix({ ...f.ep, media: withAiMix(f.ep.media, false) }), false)
+  const bare = f.panels.map((p) => ({ ...p, assetId: undefined }))
+  assert.equal(finalCaption(f.pub, { ep: f.ep, panels: bare }), '귀여운 고양이\n\n#고양이')
 })
 
 test('T13·T14 승인 → 내보내기 가능, 승인 뒤 글을 고치면 승인 무효 · 번호 증가', () => {

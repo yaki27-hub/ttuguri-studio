@@ -33,7 +33,8 @@ export const FORMAT_CARDS: Record<PlanFormat, [number, number]> = {
   ANIMAL_REEL_PHOTO: [1, 6],
   ANIMAL_MINI_STORY: [3, 5],
   ANIMAL_FACT: [1, 3],
-  ANIMAL_EMOTIONAL: [5, 8],
+  // 고양이판 9장 공식(7~10장)을 담으려고 10장까지 (2027.1)
+  ANIMAL_EMOTIONAL: [5, 10],
   ANIMAL_ORIGINAL_AI: [1, 6],
   TOON_SINGLE: [1, 1],
   TOON_COMIC: [2, 4],

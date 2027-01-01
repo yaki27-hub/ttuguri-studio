@@ -2,7 +2,7 @@
 
 import { requireAuth } from '@/lib/auth';
 import { fetchTrending } from '@/lib/trends';
-import { fetchAiNews, fetchDiscoverNews } from '@/lib/ainews';
+import { fetchAiNews, fetchAnimalNews, fetchDiscoverNews } from '@/lib/ainews';
 import { CARD_CATEGORIES, categoryMix, isCategory } from '@/lib/work/cardCategory';
 import { discoverAccount, discoverPost } from '@/lib/instagram';
 import { readPostSlides } from '@/lib/ai';
@@ -120,6 +120,17 @@ export async function loadAiNews(group, terms = {}) {
   }
 }
 
+/** 동물 소식. group: kr | global | media | science, terms: 검색어 (한국·해외 뉴스 검색만 씀) */
+export async function loadAnimalNews(group, terms = {}) {
+  await requireAuth();
+  const g = ['kr', 'global', 'media', 'science'].includes(group) ? group : 'kr';
+  try {
+    return { ...(await fetchAnimalNews(g, { kr: cleanTerms(terms.kr), en: cleanTerms(terms.en) })), at: Date.now() };
+  } catch (e) {
+    return { items: [], errors: [e.message] };
+  }
+}
+
 const SERVICE_KR = ['챗GPT', '제미나이', '클로드', '오픈AI', '앤트로픽', '퍼플렉시티', 'AI 기능', 'AI 출시', 'AI 에이전트'];
 
 /** 카테고리별 소식 받기 (AI·기술은 기존 AI 소식에서) */
@@ -153,8 +164,8 @@ export async function cardRecommendPrompt({ system = '', recent = [], topics = [
   const prompt = `${String(system).slice(0, 3000)}
 
 [작업: 어쩌다 발견 소재 추천]
-채널: "조선에서 왔더니, 세상에 별일이 다 있소." 조선의 선비가 현대 세상을 탐험하며 신기한 사실을 발견하는 해외 지식 큐레이션 채널.
-보는 사람: 호기심 많은 20~40대. 팔로우해 두면 매일 하나씩 신기한 사실을 알게 되는 채널이 목표.
+채널: 고양이를 비롯한 동물 소식과 세상의 신기한 사실을 발견하는 해외 지식 큐레이션 채널.
+보는 사람: 동물을 좋아하는 호기심 많은 20~40대. 팔로우해 두면 매일 하나씩 신기한 사실을 알게 되는 채널이 목표.
 오늘 날짜: ${new Date().toISOString().slice(0, 10)}
 
 [카테고리]

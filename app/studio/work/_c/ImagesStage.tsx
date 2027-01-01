@@ -5,7 +5,7 @@ import { useRef, useState } from 'react'
 import { deleteAssetIfUnused, getEpisode, patchEpisode, patchPanelMeta, putAsset, setStatus, imageMemoOf } from '@/lib/work/repo'
 import { dialogueLines, sceneDescription } from '@/lib/work/prompts'
 import { cardName, cardSettings } from '@/lib/work/cards'
-import { CARD_DESIGN_LABEL, brandOf, cardRefIds, coverOnlyImage, designOf, isAnimal } from '@/lib/work/cardDesign'
+import { CARD_DESIGN_LABEL, brandOf, cardRefIds, coverOnlyImage, designOf, isAnimal, mintLike } from '@/lib/work/cardDesign'
 import { applyRendered, canRender, renderCards } from '@/lib/work/cardRender'
 import { cardSyncRows, designOfEp, renderCtxOf } from '@/lib/work/cardSync'
 import { cardGenPrompt, cutGenPrompt, higgsfieldPrompt } from '@/lib/work/imagegen'
@@ -363,7 +363,7 @@ function RenderBox() {
   const [msg, setMsg] = useState('')
   const [warn, setWarn] = useState(false)
   const todo = b.panels.filter((p) => !(p.assetIsFinal && p.assetId))
-  const mint = designOfEp(ep, ws.settings) === 'mint' || isAnimal(designOfEp(ep, ws.settings))
+  const mint = mintLike(designOfEp(ep, ws.settings)) || isAnimal(designOfEp(ep, ws.settings))
   const noArt = mint ? b.panels.filter((p) => !p.assetId).length : b.panels.length > 0 && !b.panels[0].assetId ? 1 : 0
   const ctx = renderCtxOf(ep, ws.settings)
   const rows = cardSyncRows(b.panels, b.slides, ctx)
@@ -409,7 +409,7 @@ function RenderBox() {
         </Notice>
       )}
       {staleAlt > 0 && <p className="hint">대체텍스트가 예전 글 기준인 장이 {staleAlt}개 있어요. PNG를 다시 만들면 자동으로 쓴 대체텍스트는 지금 글로 바뀌어요.</p>}
-      {noArt > 0 && <p className="hint">{mint ? `그림이 없는 장이 ${noArt}개 있어요. 없으면 민트 단색 배경으로 나와요.` : '표지 그림이 아직 없어요. 없으면 표지 위쪽이 검게 나와요.'}</p>}
+      {noArt > 0 && <p className="hint">{mint ? `그림이 없는 장이 ${noArt}개 있어요. 없으면 단색 바탕으로 나와요.` : '표지 그림이 아직 없어요. 없으면 표지 위쪽이 검게 나와요.'}</p>}
       {todo.length < b.panels.length && <p className="hint">피그마 완성본이 붙은 {b.panels.length - todo.length}장은 그리지 않고 그 완성본을 써요.</p>}
       {msg && (warn ? <Notice kind="warn">{msg}</Notice> : <p className="small">{msg}</p>)}
     </div>

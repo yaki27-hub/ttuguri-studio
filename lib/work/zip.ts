@@ -4,18 +4,27 @@ import { extOf, fmtDateTime, FORMAT_LABEL } from './format'
 import { getAsset, cleanupOrphanAssets, imageMemoOf } from './repo'
 import { dialogueLines, kontiDocument } from './prompts'
 import { cardDocument } from './cards'
+import { imageNote } from './approval'
 import type { Bundle } from './repo'
-import type { Asset, CharacterSettings, Publication, Slide } from './types'
+import type { Asset, CharacterSettings, Episode, Panel, Publication, Slide } from './types'
 
 /* ───────── 게시 패키지 ───────── */
 
-export function finalCaption(p: Publication) {
+/**
+ * 올릴 캡션. of(편·장)를 주면 맨 끝에 이미지 표기를 자동으로 붙인다:
+ * 가져온 사진의 출처 한 줄, AI 생성·재현 이미지라는 한 줄 (이미 적혀 있으면 다시 붙이지 않는다)
+ */
+export function finalCaption(p: Publication, of?: { ep: Episode; panels: Panel[] }) {
   const parts = [p.caption.trim()]
   if (p.includeQuestion && p.question?.trim()) parts.push(p.question.trim())
   if (p.includeHashtags && p.hashtags.length) {
     const already = new Set((p.caption.match(/#[^\s#]+/g) ?? []).map((t) => t.slice(1)))
     const tags = [...new Set(p.hashtags)].filter((t) => !already.has(t))
     if (tags.length) parts.push(tags.map((t) => `#${t}`).join(' '))
+  }
+  if (of) {
+    const note = imageNote(of.ep, of.panels, parts.join('\n'))
+    if (note.length) parts.push(note.join('\n'))
   }
   return parts.filter(Boolean).join('\n\n')
 }
@@ -91,7 +100,7 @@ export async function buildPublishZip(b: Bundle, pub: Publication, settings?: Ch
     if (!a) throw new Error(`${i + 1}번 슬라이드 이미지가 없어요.`)
     zip.file(`${String(i + 1).padStart(2, '0')}.${extOf(a.mimeType)}`, a.blob)
   }
-  zip.file('caption.txt', finalCaption(pub) + '\n')
+  zip.file('caption.txt', finalCaption(pub, { ep: b.episode, panels: b.panels }) + '\n')
   zip.file('alt-text.txt', altTextFile(b.slides))
   zip.file('storyboard.md', storyboardMarkdown(b))
   if (settings) zip.file('konti.txt', b.episode.contentType === 'cardnews' ? cardDocument(b.episode, b.panels) : kontiDocument(b.episode, b.panels, settings, imageMemoOf(b.episode, settings)))
@@ -103,7 +112,7 @@ export async function buildTextDraftZip(b: Bundle, pub?: Publication, settings?:
   zip.file('README.txt', '텍스트 초안입니다. 게시용 이미지가 포함되지 않았습니다.\n')
   zip.file('storyboard.md', storyboardMarkdown(b))
   if (settings) zip.file('konti.txt', b.episode.contentType === 'cardnews' ? cardDocument(b.episode, b.panels) : kontiDocument(b.episode, b.panels, settings, imageMemoOf(b.episode, settings)))
-  if (pub) zip.file('caption.txt', finalCaption(pub) + '\n')
+  if (pub) zip.file('caption.txt', finalCaption(pub, { ep: b.episode, panels: b.panels }) + '\n')
   if (b.slides.length) zip.file('alt-text.txt', altTextFile(b.slides))
   return zip.generateAsync({ type: 'blob' })
 }

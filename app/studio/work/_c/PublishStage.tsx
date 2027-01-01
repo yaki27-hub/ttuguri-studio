@@ -15,6 +15,9 @@ import { METRIC_KEYS, type Metric, type MetricKey, type Publication, type Slide 
 import { AssetImage, CopyButton, Field, FilePick, ListField, Modal, Notice } from './ui'
 import GenBox from './GenBox'
 import CardResult from './CardResult'
+import { review } from '@/lib/work/approval'
+import { reviewInput } from '@/lib/work/finalExport'
+import type { Bundle } from '@/lib/work/repo'
 import ReviewBox from './ReviewBox'
 import { hashText } from './SourceStage'
 import { useWS } from './Workspace'
@@ -91,10 +94,12 @@ export default function PublishStage() {
   }
 
   const panelNo = (id: string) => b.panels.findIndex((p) => p.id === id) + 1
-  const caption = finalCaption(pub)
+  const caption = finalCaption(pub, { ep, panels: b.panels })
   const imagesOk = issues !== undefined && issues.length === 0
   const panelsOk = ep.confirmedPanelRevision !== undefined && !ep.needsReview
-  const canReady = imagesOk && panelsOk && pub.orderConfirmed
+  // 확인은 위 ‘검수·승인’ 한 곳에서만 한다. 승인하면 이미지 순서 확인도 같이 표시된다
+  const approved = review(reviewInput(b as Bundle, ws.settings)).approved
+  const canReady = imagesOk && panelsOk && (approved || pub.orderConfirmed)
   const published = ep.status === 'published'
 
   return (
@@ -102,11 +107,47 @@ export default function PublishStage() {
       {slides.some((s) => s.assetId && s.isFinalImage) && (
         <section className="card">
           <h2>완성본</h2>
-          <p className="muted small">이미지를 받아 인스타에 올리고, 아래 글을 복사해 붙여넣으면 끝이에요. 순서나 글을 바꾸려면 아래에서 고치세요.</p>
-          <CardResult title={ep.title} slides={slides} caption={caption} />
+          <p className="muted small">올라갈 모습이에요. 바로 아래 ‘검수·승인’에서 확인을 마치면 게시용 파일을 받을 수 있어요. 순서나 글은 그 아래에서 고치세요.</p>
+          <CardResult title={ep.title} slides={slides} caption={caption} download={false} />
         </section>
       )}
-      <ReviewBox />
+      <ReviewBox
+        onApproved={() => editPub({ orderConfirmed: true })}
+        extraChecks={
+          card
+            ? []
+            : [
+                { label: '잘린 대사가 없는지 직접 봤어요', checked: pub.checkDialogue, onChange: (on) => editPub({ checkDialogue: on }) },
+                { label: '실명·회사명 노출이 없는지 직접 봤어요', checked: pub.checkNames, onChange: (on) => editPub({ checkNames: on }) },
+              ]
+        }
+      >
+        {!card && (
+          <details className="art-check" open={(pub.artChecks ?? []).length < ART_CHECKS.length}>
+            <summary>
+              그림 검수 <span className="muted small">{(pub.artChecks ?? []).length}/{ART_CHECKS.length} · 그림 설정 {ART_GUIDE_VERSION}</span>
+            </summary>
+            <ul className="checklist">
+              {ART_CHECKS.map((c) => {
+                const on = (pub.artChecks ?? []).includes(c.id)
+                return (
+                  <li key={c.id}>
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={() => editPub({ artChecks: on ? (pub.artChecks ?? []).filter((x) => x !== c.id) : [...(pub.artChecks ?? []), c.id] })}
+                      />{' '}
+                      {c.label}
+                    </label>
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="hint">게시를 막지는 않아요. 업로드 전에 눈으로 한 번씩 보는 항목이에요.</p>
+          </details>
+        )}
+      </ReviewBox>
       <section className="card">
         <div className="card-head">
           <h2>슬라이드 (게시 이미지)</h2>
@@ -350,66 +391,27 @@ export default function PublishStage() {
       </section>
 
       <section className="card">
-        <h2>게시 전 확인</h2>
-        <ul className="checklist">
-          <li className={imagesOk ? 'ok' : 'bad'}>
-            {imagesOk ? '✓' : '✕'} 모든 슬라이드에 읽을 수 있는 최종 이미지
-            {issues && issues.length > 0 && (
-              <ul className="small">
-                {issues.map((x, i) => (
-                  <li key={i}>{x.slide ? `${x.slide}번: ` : ''}{x.message}</li>
-                ))}
-              </ul>
-            )}
-          </li>
-          <li className={panelsOk ? 'ok' : 'bad'}>{panelsOk ? '✓ 콘티 확정·재확인 완료' : '✕ 콘티 확정이 필요하거나 재확인할 내용이 있어요'}</li>
-          <li>
-            <label className="check">
-              <input type="checkbox" checked={pub.orderConfirmed} onChange={(e) => editPub({ orderConfirmed: e.target.checked })} /> 이미지 순서를 확인했어요
-            </label>
-          </li>
-          <li>
-            <label className="check">
-              <input type="checkbox" checked={pub.checkDialogue} onChange={(e) => editPub({ checkDialogue: e.target.checked })} /> 잘린 대사가 없는지 직접 봤어요
-            </label>
-          </li>
-          <li>
-            <label className="check">
-              <input type="checkbox" checked={pub.checkNames} onChange={(e) => editPub({ checkNames: e.target.checked })} /> 실명·회사명 노출이 없는지 직접 봤어요
-            </label>
-          </li>
-        </ul>
-        <p className="hint">대사 잘림·실명 노출은 자동 검사하지 않아요. 직접 확인하는 체크 항목이에요.</p>
-        {ep.contentType !== 'cardnews' && (
-          <details className="art-check" open={(pub.artChecks ?? []).length < ART_CHECKS.length}>
-            <summary>
-              그림 검수 <span className="muted small">{(pub.artChecks ?? []).length}/{ART_CHECKS.length} · 그림 설정 {ART_GUIDE_VERSION}</span>
-            </summary>
-            <ul className="checklist">
-              {ART_CHECKS.map((c) => {
-                const on = (pub.artChecks ?? []).includes(c.id)
-                return (
-                  <li key={c.id}>
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={on}
-                        onChange={() => editPub({ artChecks: on ? (pub.artChecks ?? []).filter((x) => x !== c.id) : [...(pub.artChecks ?? []), c.id] })}
-                      />{' '}
-                      {c.label}
-                    </label>
-                  </li>
-                )
-              })}
+        <h2>게시 기록</h2>
+        <p className="muted small">확인과 게시용 파일 받기는 맨 위 ‘검수 · 승인’에서 해요. 인스타에 올린 뒤 여기서 기록만 남기세요.</p>
+        {issues && issues.length > 0 && (
+          <Notice kind="warn">
+            이미지가 준비되지 않은 슬라이드가 있어요.
+            <ul className="small">
+              {issues.map((x, i) => (
+                <li key={i}>{x.slide ? `${x.slide}번: ` : ''}{x.message}</li>
+              ))}
             </ul>
-            <p className="hint">게시를 막지는 않아요. 업로드 전에 눈으로 한 번씩 보는 항목이에요.</p>
-          </details>
+          </Notice>
         )}
+        {!panelsOk && <Notice kind="warn">{card ? '장 구성' : '콘티'} 확정이 필요하거나 확정한 뒤 고친 내용이 있어요.</Notice>}
 
         <div className="stack">
+          <details className="more-downloads">
+            <summary className="small">초안 확인용으로 받기 (승인 없이)</summary>
+            <div className="stack">
           <button
             type="button"
-            className="btn primary block"
+            className="btn block"
             disabled={!imagesOk || !!busy}
             onClick={async () => {
               const warn = [rightsNote, syncNote].filter(Boolean).join('\n')
@@ -426,9 +428,9 @@ export default function PublishStage() {
               }
             }}
           >
-            {busy === 'zip' ? '만드는 중…' : '게시 패키지 다운로드 (이미지 + 캡션 + 대체텍스트 + 콘티)'}
+            {busy === 'zip' ? '만드는 중…' : '초안 묶음 (이미지 + 캡션 + 대체텍스트 + 콘티)'}
           </button>
-          {!imagesOk && <p className="hint">이미지가 준비되지 않아 게시 패키지는 아직 만들 수 없어요. 텍스트 초안은 받을 수 있어요.</p>}
+          {!imagesOk && <p className="hint">이미지가 준비되지 않아 초안 묶음은 아직 만들 수 없어요. 글만 받을 수는 있어요.</p>}
           <button
             type="button"
             className="btn block"
@@ -437,8 +439,10 @@ export default function PublishStage() {
               downloadBlob(await buildTextDraftZip({ ...b, slides: slidesRef.current }, pubRef.current, ws.settings), `${ep.title.slice(0, 30)}-텍스트초안.zip`)
             }}
           >
-            텍스트 초안만 다운로드
+            글만 받기
           </button>
+            </div>
+          </details>
           {!published && ep.status !== 'ready' && (
             <button
               type="button"

@@ -126,7 +126,7 @@ export interface Episode extends Base {
   photoRights?: string
   /** 이 편만 쓰는 템플릿 (없으면 설정의 카드뉴스 디자인). 동물 템플릿(animal·animal_reel)은 편마다 고른다 */
   cardDesign?: CardDesign
-  /** 민트 카드뉴스: 이 편에는 선비를 넣지 않는다 (그림·선비 레퍼런스·글 지시문 모두). 없으면 넣는다 */
+  /** 민트 카드뉴스: 이 편에는 진행자(고양이 또는 선비)를 넣지 않는다 (그림·레퍼런스·글 지시문 모두). 없으면 넣는다 */
   noSeonbi?: boolean
   /** 인스타툰: 사이트에서 PNG로 합칠 때의 템플릿 (lib/work/toonRender). 없으면 형식에서 짐작 */
   toonTemplate?: import('./toonRender').ToonTemplate
@@ -347,6 +347,10 @@ export interface CardNewsSettings {
   styleRefIds: string[]
   /** 선비 캐릭터 레퍼런스 ('어쩌다 발견 민트': 인사이트·마지막 장 그림에만 같이 보낸다) */
   charRefIds?: string[]
+  /** 민트 디자인의 끝 두 장에 나오는 진행자. 없으면 고양이 */
+  host?: CardHost
+  /** 고양이 진행자 레퍼런스 (진행자가 고양이일 때 끝 두 장 그림에만 같이 보낸다) */
+  catRefIds?: string[]
   /** 소재 찾기 토픽·워치리스트 (카드뉴스 채널용) */
   topics?: Topic[]
   watchlist?: string[]
@@ -358,7 +362,8 @@ export interface CardNewsSettings {
   brand?: Partial<CardBrand>
 }
 
-export type CardDesign = 'mint' | 'eojjeoda' | 'master' | 'seodang' | 'plain' | 'animal' | 'animal_reel'
+export type CardHost = 'cat' | 'seonbi'
+export type CardDesign = 'mint' | 'cream' | 'eojjeoda' | 'master' | 'seodang' | 'plain' | 'animal' | 'animal_reel'
 export interface CardBrand {
   /** 계정 이름. 첫 단어가 강조색 (예: AI 서당) */
   name: string

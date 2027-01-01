@@ -7,7 +7,7 @@ import JSZip from 'jszip'
 import { getAsset, getBundle, getSettings, type Bundle } from './repo'
 import { canRender } from './cardRender'
 import { cardSyncRows, designOfEp, renderCtxOf } from './cardSync'
-import { ORIGIN_LABEL, assertExportable, exportName, imageOrigin, isAnimalNews } from './approval'
+import { ORIGIN_LABEL, assertExportable, exportName, hasAiMix, imageOrigin, isAnimalNews } from './approval'
 import { finalCaption } from './zip'
 import { rightsFromLabel } from './plan'
 import { toonOf, toonStates } from './toonRender'
@@ -81,7 +81,7 @@ export async function addEpisode(zip: JSZip, b: Bundle, settings: CharacterSetti
       approved_at: ep.approval?.at,
     })
   }
-  const caption = b.publication ? finalCaption(b.publication) : ''
+  const caption = b.publication ? finalCaption(b.publication, { ep, panels: input.panels }) : ''
   zip.file(folder + 'caption.txt', caption + '\n')
   const meta = {
     episode_id: ep.id,
@@ -93,7 +93,7 @@ export async function addEpisode(zip: JSZip, b: Bundle, settings: CharacterSetti
     fact_status: ep.factStatus ?? null,
     photo_rights: ep.photoRights ?? null,
     image_origin: origin,
-    ai_generated: origin === 'ai',
+    ai_generated: origin === 'ai' || (origin === 'external' && hasAiMix(ep)),
     // 원문 링크·출처만 (권리 증빙 메모·원문 메모는 넣지 않는다)
     sources: ep.links.filter((l) => !/노션/.test(l.note)).map((l) => ({ url: l.url, note: l.note })),
     media: (ep.media ?? []).filter((m) => m.slot !== 'all').map((m) => ({ slot: m.slot, origin: m.origin, credit: m.credit, source_url: m.sourceUrl, rights: ep.photoRights ? rightsFromLabel(ep.photoRights) : m.rights, ai: m.ai })),

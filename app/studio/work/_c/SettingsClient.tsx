@@ -1,15 +1,15 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { cleanupOrphanAssets, defaultCardNews, defaultSettings, deleteAssetIfUnused, getSettings, newPanel, putAsset, saveSettings } from '@/lib/work/repo'
+import { CARD_INTRO, cleanupOrphanAssets, defaultCardNews, defaultSettings, deleteAssetIfUnused, getSettings, newPanel, putAsset, saveSettings } from '@/lib/work/repo'
 import { cardSettings, cardSystem } from '@/lib/work/cards'
 import { cardGenPrompt } from '@/lib/work/imagegen'
 
 import { IMAGE_MEMO_FIELDS, RATIO_LABEL, buildSystem } from '@/lib/work/prompts'
 import { saver } from '@/lib/work/saver'
 import { fmtDateTime } from '@/lib/work/format'
-import type { CardDesign, CharacterSettings, Ratio } from '@/lib/work/types'
-import { CARD_DESIGN_LABEL, EPISODE_DESIGNS, MINT_STYLE, SEODANG_BRAND, SEODANG_STYLE, applySeodang, brandOf, designOf, isDark, usesBrand } from '@/lib/work/cardDesign'
+import type { CardDesign, CardHost, CharacterSettings, Ratio } from '@/lib/work/types'
+import { ANIMAL_SERIES, CARD_DESIGN_LABEL, CREAM_INTRO, CREAM_STYLE, EPISODE_DESIGNS, MINT_STYLE, SEODANG_BRAND, SEODANG_STYLE, HOST_LABEL, applySeodang, brandOf, designOf, hostOf, isDark, usesBrand } from '@/lib/work/cardDesign'
 import { AssetImage, CopyButton, Field, FilePick, Lightbox, ListField, Notice } from './ui'
 import { BackupButtons, SaveIndicator } from './Backup'
 import ArtGuideSettings from './ArtGuideSettings'
@@ -278,7 +278,9 @@ function CardNewsSettingsBox({ s, edit, onBig, setMsg }: { s: CharacterSettings;
         </select>
         <p className="hint">
           {designOf(c) === 'mint'
-            ? '모든 장을 4:5로 꽉 채운 민트 배경 광고 사진 위, 아래 35% 여백에 연재 알약·제목(강조는 세이지 형광펜)·본문·해시태그·쪽수를 올려요. 조선 선비는 인사이트(끝에서 둘째)·마지막 장 그림에만 나오고, 나머지 장은 정보 중심 사물 사진이에요. 이미지 단계의 ‘완성본 PNG 만들기’로 바로 게시 이미지를 만들고, 피그마 플러그인 v8로도 같은 배치를 만들 수 있어요.'
+            ? '모든 장을 4:5로 꽉 채운 민트 배경 광고 사진 위, 아래 35% 여백에 연재 알약·제목(강조는 세이지 형광펜)·본문·해시태그·쪽수를 올려요. 진행자(고양이 또는 선비, 아래에서 골라요)는 인사이트(끝에서 둘째)·마지막 장 그림에만 나오고, 나머지 장은 정보 중심 사물 사진이에요. 이미지 단계의 ‘완성본 PNG 만들기’로 바로 게시 이미지를 만들고, 피그마 플러그인 v8로도 같은 배치를 만들 수 있어요.'
+            : designOf(c) === 'cream'
+            ? '민트와 같은 배치에 색만 달라요. 크림 바탕(#FAF6F0)에 갈색 글자, 강조는 테라코타 형광펜이에요. 모든 장에 같은 크림색 고양이가 나와요. 장 구성은 9장 공식(표지·공감·핵심 넷·주의·한 장 요약·부탁 하나)을 따라요. 이미지 단계의 ‘완성본 PNG 만들기’로 게시 이미지를 만들어요. 피그마 플러그인에는 이 디자인이 없어요.'
             : designOf(c) === 'eojjeoda'
             ? '표지만 그림 위에 연재 알약·큰 제목·부제가 올라가고, 나머지 장은 그림 없이 어두운 배경에 위아래 청록 선·가운데 알약·제목(둘째 줄 청록)·문단·해시태그·쪽수로 만들어요. 그래서 이미지는 표지 한 장만 만들면 돼요. 피그마 플러그인 v4가 어느 파일에서든 이 배치로 프레임을 만들어요.'
             : designOf(c) === 'master'
@@ -302,11 +304,53 @@ function CardNewsSettingsBox({ s, edit, onBig, setMsg }: { s: CharacterSettings;
             <Field label="한 줄 태그라인" single value={brandOf(c).tagline ?? ''} onChange={(v) => set({ brand: { ...brandOf(c), tagline: v } })} />
             <Field label="소개" value={brandOf(c).about ?? ''} rows={2} onChange={(v) => set({ brand: { ...brandOf(c), about: v } })} />
             {brandOf(c).series !== SEODANG_BRAND.series && (
-              <button type="button" className="btn small" onClick={() => set({ brand: { ...brandOf(c), ...SEODANG_BRAND, name: brandOf(c).name, handle: brandOf(c).handle } }, true)}>
-                ‘어쩌다 발견 · 조선 선비의 AI 뉴스 읽기’로 채우기
+              <button type="button" className="btn small" onClick={() => set({ brand: { ...brandOf(c), ...SEODANG_BRAND, ...(hostOf(c) === 'cat' ? ANIMAL_SERIES : {}), name: brandOf(c).name, handle: brandOf(c).handle } }, true)}>
+                {hostOf(c) === 'cat' ? '‘어쩌다 발견 · 세상에 이런 동물이’로 채우기' : '‘어쩌다 발견 · 조선에서 왔더니’로 채우기'}
               </button>
             )}
           </fieldset>
+          {(() => {
+            // 진행자가 고양이인데 글에 선비·AI 얘기가 남아 있으면 동물 뉴스 기본 글로 한 번에 바꾸게 한다
+            if (hostOf(c) !== 'cat') return null
+            const b = brandOf(c)
+            const old = /선비|조선|AI|인공지능/
+            const cream = designOf(c) === 'cream'
+            const left = [
+              old.test([b.seriesTitle, b.tagline, b.about].join(' ')) && '시리즈 소개',
+              !cream && old.test(c.intro) && '계정 소개',
+              designOf(c) === 'mint' && old.test(c.imageStyle) && '이미지 그림체',
+            ].filter(Boolean) as string[]
+            if (!left.length) return null
+            return (
+              <Notice kind="warn">
+                {left.join(', ')}에 선비·AI 얘기가 남아 있어요. 동물 뉴스 기본 글로 바꾸면 지금 적힌 글은 덮어써요. 계정 이름과 @계정은 그대로 둬요.{' '}
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() =>
+                    set(
+                      {
+                        brand: { ...b, ...ANIMAL_SERIES },
+                        ...(!cream && old.test(c.intro) ? { intro: CARD_INTRO } : {}),
+                        ...(designOf(c) === 'mint' && old.test(c.imageStyle) ? { ...MINT_STYLE } : {}),
+                      },
+                      true,
+                    )
+                  }
+                >
+                  동물 뉴스 글로 채우기
+                </button>
+              </Notice>
+            )
+          })()}
+          {designOf(c) === 'cream' && (c.imageStyle !== CREAM_STYLE.imageStyle || c.intro !== CREAM_INTRO) && (
+            <Notice>
+              계정 소개·그림체·규칙이 크림 고양이 판과 달라요. 지금 적힌 글은 덮어써요.{' '}
+              <button type="button" className="btn small" onClick={() => set({ ...CREAM_STYLE, intro: CREAM_INTRO }, true)}>
+                크림 고양이 판으로 채우기
+              </button>
+            </Notice>
+          )}
           {designOf(c) === 'mint' && c.imageStyle !== MINT_STYLE.imageStyle && (
             <Notice>
               그림체·규칙이 민트 콘셉트 기본값과 달라요.{' '}
@@ -317,9 +361,9 @@ function CardNewsSettingsBox({ s, edit, onBig, setMsg }: { s: CharacterSettings;
           )}
           {isDark(c) && c.imageStyle !== SEODANG_STYLE.imageStyle && (
             <Notice>
-              그림체·규칙이 AI 서당 스타일과 달라요.{' '}
+              그림체·규칙이 먹색 서당 스타일과 달라요.{' '}
               <button type="button" className="btn small" onClick={() => set(applySeodang(c), true)}>
-                AI 서당 그림체로 채우기
+                먹색 서당 그림체로 채우기
               </button>
             </Notice>
           )}
@@ -330,42 +374,69 @@ function CardNewsSettingsBox({ s, edit, onBig, setMsg }: { s: CharacterSettings;
       <Field label="이미지 규칙 (한 줄에 하나)" value={c.imageRules} rows={3} onChange={(v) => set({ imageRules: v })} />
       {designOf(c) === 'mint' && (
         <div className="field">
-          <label>선비 캐릭터 레퍼런스 (최대 3장 사용)</label>
-          <p className="hint">인사이트·마지막 장 그림을 만들 때만 같이 보내서 선비 얼굴·갓·한복을 맞춰요. 정보 장에는 보내지 않아요.</p>
-          <div className="thumbs">
-            {(c.charRefIds ?? []).map((a) => (
-              <div key={a} className="thumb-item">
-                <AssetImage id={a} alt="선비 레퍼런스" className="thumb-img" onClick={() => onBig(a)} />
-                <button
-                  type="button"
-                  className="btn ghost small danger-text"
-                  onClick={async () => {
-                    set({ charRefIds: (c.charRefIds ?? []).filter((x) => x !== a) }, true)
-                    await saver.flush()
-                    await deleteAssetIfUnused(a)
-                  }}
-                >
-                  빼기
-                </button>
-              </div>
+          <label htmlFor="chost">끝 두 장의 진행자</label>
+          <select id="chost" value={hostOf(c)} onChange={(e) => set({ host: e.target.value as CardHost }, true)}>
+            {(Object.keys(HOST_LABEL) as CardHost[]).map((h) => (
+              <option key={h} value={h}>
+                {HOST_LABEL[h]}
+              </option>
             ))}
-          </div>
-          <FilePick
-            label="+ 선비 레퍼런스"
-            className="small"
-            onFile={async (f) => {
-              try {
-                const a = await putAsset(f, 'reference')
-                set({ charRefIds: [...(c.charRefIds ?? []), a.id] }, true)
-              } catch (e) {
-                setMsg((e as Error).message)
-              }
-            }}
-          />
+          </select>
+          <p className="hint">
+            {hostOf(c) === 'cat'
+              ? '인사이트(끝에서 둘째)·마지막 장 그림에 스카프를 맨 크림색 고양이가 나와요. 글에는 선비 말투를 쓰지 않아요.'
+              : '인사이트(끝에서 둘째)·마지막 장 그림에 조선 선비가 나오고, 표지와 마지막 장 글에 선비 말투를 살짝 써요.'}
+          </p>
         </div>
       )}
+      {designOf(c) === 'mint' && (() => {
+        const cat = hostOf(c) === 'cat'
+        const key = cat ? 'catRefIds' : 'charRefIds'
+        const ids = (cat ? c.catRefIds : c.charRefIds) ?? []
+        const who = cat ? '고양이' : '선비'
+        return (
+          <div className="field">
+            <label>{who} 진행자 레퍼런스 (최대 3장 사용)</label>
+            <p className="hint">
+              {cat
+                ? '인사이트·마지막 장 그림을 만들 때만 같이 보내서 고양이 얼굴·털빛·무늬를 맞춰요. 넣지 않으면 글로 적은 생김새(크림색 코리안 숏헤어, 세이지 그린 스카프)만으로 그려서 편마다 조금씩 달라질 수 있어요.'
+                : '인사이트·마지막 장 그림을 만들 때만 같이 보내서 선비 얼굴·갓·한복을 맞춰요. 정보 장에는 보내지 않아요.'}
+            </p>
+            <div className="thumbs">
+              {ids.map((a) => (
+                <div key={a} className="thumb-item">
+                  <AssetImage id={a} alt={`${who} 레퍼런스`} className="thumb-img" onClick={() => onBig(a)} />
+                  <button
+                    type="button"
+                    className="btn ghost small danger-text"
+                    onClick={async () => {
+                      set({ [key]: ids.filter((x) => x !== a) }, true)
+                      await saver.flush()
+                      await deleteAssetIfUnused(a)
+                    }}
+                  >
+                    빼기
+                  </button>
+                </div>
+              ))}
+            </div>
+            <FilePick
+              label={`+ ${who} 레퍼런스`}
+              className="small"
+              onFile={async (f) => {
+                try {
+                  const a = await putAsset(f, 'reference')
+                  set({ [key]: [...ids, a.id] }, true)
+                } catch (e) {
+                  setMsg((e as Error).message)
+                }
+              }}
+            />
+          </div>
+        )
+      })()}
       <div className="field">
-        <label>그림체 참고 이미지 (선택, 선비 레퍼런스와 합쳐 최대 4장)</label>
+        <label>그림체 참고 이미지 (선택, 진행자 레퍼런스와 합쳐 최대 4장)</label>
         <p className="hint">잘된 카드뉴스나 핀터레스트에서 고른 그림을 넣으면 색감·선·질감만 따라 해요. 그 안의 내용·글자·구도는 따라 하지 않게 지시해요.</p>
         <div className="thumbs">
           {c.styleRefIds.map((a) => (

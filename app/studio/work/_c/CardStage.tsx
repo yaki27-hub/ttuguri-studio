@@ -8,7 +8,7 @@ import {
   toDraftItem, type CardOp, type CardsDoc,
 } from '@/lib/work/cards'
 import { fmtDateTime } from '@/lib/work/format'
-import { CARD_DESIGN_LABEL, EPISODE_DESIGNS, designOf, isDark } from '@/lib/work/cardDesign'
+import { CARD_DESIGN_LABEL, EPISODE_DESIGNS, designOf, hostOf, isDark, mintLike } from '@/lib/work/cardDesign'
 import type { CardDesign, Episode, Panel } from '@/lib/work/types'
 import { CopyButton, Field, Notice } from './ui'
 import GenBox from './GenBox'
@@ -30,7 +30,8 @@ export default function CardStage() {
   const read = ep.facts.some((f) => f.quote)
   // 선비를 껐는데 글·이미지 메모에 선비가 남은 장 (그대로 두면 그림 지시가 엇갈린다)
   const mint = designOf(cardSettings(ws.settings)) === 'mint'
-  const seonbiLeft = mint && ep.noSeonbi ? cards.flatMap((p, i) => ([p.scene, p.narration, p.dialogue, p.productionNotes].some((t) => t.includes('선비')) ? [i + 1] : [])) : []
+  const host = hostOf(cardSettings(ws.settings))
+  const seonbiLeft = mint && (ep.noSeonbi || host === 'cat') ? cards.flatMap((p, i) => ([p.scene, p.narration, p.dialogue, p.productionNotes].some((t) => t.includes('선비')) ? [i + 1] : [])) : []
   const { refs } = useEpRefs(ep)
   const refWithBreakdown = refs.filter((r) => r.breakdown?.formula || r.breakdown?.flow.length)
 
@@ -94,9 +95,9 @@ export default function CardStage() {
         {mint && (
           <div className="field">
             <label className="check">
-              <input type="checkbox" checked={!ep.noSeonbi} onChange={(e) => ws.editEp({ noSeonbi: e.target.checked ? undefined : true })} /> 이 편에 선비 넣기
+              <input type="checkbox" checked={!ep.noSeonbi} onChange={(e) => ws.editEp({ noSeonbi: e.target.checked ? undefined : true })} /> 이 편에 {host === 'cat' ? '고양이 진행자' : '선비'} 넣기
             </label>
-            <p className="hint">켜면 끝의 두 장 그림에 선비가 나와요. 끄면 이 편의 그림에도, AI가 쓰는 글에도 선비와 선비 말투를 쓰지 않아요. 이미 만든 글과 그림은 바뀌지 않아요.</p>
+            <p className="hint">{host === 'cat' ? '켜면 끝의 두 장 그림에 진행자 고양이가 나와요. 끄면 이 편의 그림에 진행자가 나오지 않아요.' : '켜면 끝의 두 장 그림에 선비가 나와요. 끄면 이 편의 그림에도, AI가 쓰는 글에도 선비와 선비 말투를 쓰지 않아요.'} 이미 만든 글과 그림은 바뀌지 않아요. 진행자는 설정에서 바꿔요.</p>
             {seonbiLeft.length > 0 && <Notice kind="warn">글이나 이미지 메모에 아직 ‘선비’가 있는 장: {seonbiLeft.join(', ')}장. 그림을 만들기 전에 고쳐 주세요.</Notice>}
           </div>
         )}
@@ -238,7 +239,7 @@ function CardEditor({ p, i, count, onMove }: { p: Panel; i: number; count: numbe
   // 편에서 동물 템플릿을 고르면 설정 디자인(민트·어두운 판)의 칸 안내는 쓰지 않는다
   const own = !!ep.cardDesign
   const seodang = !own && isDark(cardSettings(ws.settings))
-  const mint = !own && designOf(cardSettings(ws.settings)) === 'mint'
+  const mint = !own && mintLike(designOf(cardSettings(ws.settings)))
   // 아래 해시태그 줄을 쓰는 디자인 (어쩌다 발견 어두운 판·민트)
   const eoj = mint || (!own && designOf(cardSettings(ws.settings)) === 'eojjeoda')
   const [op, setOp] = useState<CardOp>()
@@ -275,7 +276,7 @@ function CardEditor({ p, i, count, onMove }: { p: Panel; i: number; count: numbe
       <div className="panel-fields card-fields">
         {(eoj ? role !== 'cover' : story || (seodang && role === 'content')) && (
           <Field
-            label={eoj ? (role === 'outro' ? '아래 한 줄 (예: 조선 선비와 함께 읽는 AI 뉴스 · 어쩌다 발견)' : '해시태그 (아래 왼쪽 · 예: #이미지2.6 #ChatGPT)') : story ? (role === 'cover' ? '분류 (예: AI ISSUE · MATHEMATICS)' : '섹션 이름 (예: 사건의 시작)') : '태그 (선택 · 예: 11.04 출시)'}
+            label={eoj ? (role === 'outro' ? '아래 한 줄 (예: 조선에서 왔더니, 세상에 별일이 다 있소 · 어쩌다 발견)' : '해시태그 (아래 왼쪽 · 예: #고양이 #눈깜빡임)') : story ? (role === 'cover' ? '분류 (예: ANIMAL NEWS · CAT)' : '섹션 이름 (예: 사건의 시작)') : '태그 (선택 · 예: 11.04 발표)'}
             single
             value={p.dialogue}
             readOnly={p.locked}
@@ -290,7 +291,7 @@ function CardEditor({ p, i, count, onMove }: { p: Panel; i: number; count: numbe
         <Field label={F.headline} value={p.scene} readOnly={p.locked} rows={1} onChange={(v) => edit({ scene: v })} className="wide dialogue" hint={<>{<Count v={p.scene} max={L.headline} />} · Enter로 줄바꿈</>} />
         <Field label={story && role !== 'cover' ? `${F.body} (문단은 빈 줄로)` : F.body} value={p.narration} readOnly={p.locked} rows={story && role !== 'cover' ? 6 : 2} onChange={(v) => edit({ narration: v })} className="wide" hint={<Count v={p.narration} max={L.body} />} />
         <Field
-          label={mint ? '제목 강조 (세이지 형광펜으로 칠할 부분, 선택)' : seodang ? '제목 강조 단어 (청록색으로 칠할 부분)' : '강조 한 줄 (선택)'}
+          label={mint ? '제목 강조 (형광펜으로 칠할 부분, 선택)' : seodang ? '제목 강조 단어 (청록색으로 칠할 부분)' : '강조 한 줄 (선택)'}
           value={p.direction}
           readOnly={p.locked}
           rows={1}

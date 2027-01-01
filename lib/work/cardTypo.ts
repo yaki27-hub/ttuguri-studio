@@ -84,6 +84,9 @@ export function weightFor(font: string, w: number) {
 
 /* ───────── 템플릿 기본값 (예전 하드코딩 값) ───────── */
 
+const CREAM_DEEP = '#4A3428'
+const CREAM_DIM = '#8A6F60'
+const CREAM_MARK = 'rgba(201,112,79,0.35)'
 const MINT_DEEP = '#244B43'
 const MINT_DIM = '#4F7A70'
 /** 민트 제목 강조 형광펜 (cardRender MINT_MARK 와 같은 값) */
@@ -95,7 +98,7 @@ const K = 1080 / 864
 /** 동물 템플릿 색 (명세 5.3 tokens) */
 export const ANIMAL = { bg: '#222B29', fg: '#FFFFFF', accent: '#9DD5B6', dim: '#D2DED9', body: '#E8EFEC' } as const
 
-export type TypoKey = 'mint' | 'eojjeoda' | 'animal' | 'animal_reel'
+export type TypoKey = 'mint' | 'cream' | 'eojjeoda' | 'animal' | 'animal_reel'
 
 const DEFAULTS: Record<TypoKey, Record<TypoSlot, TextStyle>> = {
   mint: {
@@ -104,6 +107,14 @@ const DEFAULTS: Record<TypoKey, Record<TypoSlot, TextStyle>> = {
     body: { font: 'pretendard', size: 48, weight: 400, tracking: -0.5, leading: 52 / 48, color: MINT_DEEP, accent: MINT_DEEP, align: 'left' },
     source: { font: 'pretendard', size: 21, weight: 500, tracking: 0, leading: 28 / 21, color: MINT_DIM, accent: MINT_DIM, align: 'left' },
     footer: { font: 'pretendard', size: 26, weight: 500, tracking: 0, leading: 30 / 26, color: MINT_DIM, accent: MINT_DEEP, align: 'left' },
+  },
+  // 크림 고양이: 크기·줄높이는 민트와 같고 색만 다르다 (갈색 글자 · 테라코타 형광펜)
+  cream: {
+    title: { font: 'pretendard', size: 80, weight: 800, tracking: -1.5, leading: 104 / 80, color: CREAM_DEEP, accent: CREAM_MARK, align: 'left' },
+    subtitle: { font: 'pretendard', size: 48, weight: 400, tracking: -0.5, leading: 52 / 48, color: CREAM_DEEP, accent: CREAM_DEEP, align: 'left' },
+    body: { font: 'pretendard', size: 48, weight: 400, tracking: -0.5, leading: 52 / 48, color: CREAM_DEEP, accent: CREAM_DEEP, align: 'left' },
+    source: { font: 'pretendard', size: 21, weight: 500, tracking: 0, leading: 28 / 21, color: CREAM_DIM, accent: CREAM_DIM, align: 'left' },
+    footer: { font: 'pretendard', size: 26, weight: 500, tracking: 0, leading: 30 / 26, color: CREAM_DIM, accent: CREAM_DEEP, align: 'left' },
   },
   eojjeoda: {
     title: { font: 'pretendard', size: 77 * K, weight: 800, tracking: -2 * K, leading: 104 / 77, color: '#FFFFFF', accent: '#00EEFF', align: 'left' },
@@ -139,7 +150,7 @@ export function animalTitle(s: ResolvedStyle, cover: boolean): { size: number; m
 }
 
 /** PNG·미리보기를 사이트에서 그리는 템플릿 (나머지는 피그마 플러그인이 그린다 — 글자 기본값은 어두운 판) */
-export const typoDesign = (d: CardDesign): TypoKey => (d === 'mint' || d === 'animal' || d === 'animal_reel' ? d : 'eojjeoda')
+export const typoDesign = (d: CardDesign): TypoKey => (d === 'mint' || d === 'cream' || d === 'animal' || d === 'animal_reel' ? d : 'eojjeoda')
 
 export function typoDefaults(d: CardDesign, slot: TypoSlot): TextStyle {
   return DEFAULTS[typoDesign(d)][slot]

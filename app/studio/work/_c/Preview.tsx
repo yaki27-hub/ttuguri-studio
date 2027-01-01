@@ -4,7 +4,7 @@ import { categoryOf, type CardCategoryInfo } from '@/lib/work/cardCategory'
 import { FORMAT_LABEL } from '@/lib/work/format'
 import { dialogueLines } from '@/lib/work/prompts'
 import { cardName, cardSettings, cardStyleOf, overLimits } from '@/lib/work/cards'
-import { brandOf, isAnimal } from '@/lib/work/cardDesign'
+import { brandOf, isAnimal, mintLike } from '@/lib/work/cardDesign'
 import { altState, designOfEp, renderCtxOf, slideImageState } from '@/lib/work/cardSync'
 import { CanvasCard } from './CanvasCard'
 import { cssVars, eojBodySteps, eojCoverTitleLeading, eojCoverTitleSize, loadTypoFonts, typoAll } from '@/lib/work/cardTypo'
@@ -20,7 +20,7 @@ export default function Preview() {
   const design = designOfEp(ep, settings)
   const animal = isAnimal(design)
   const eoj = design === 'eojjeoda'
-  const mint = design === 'mint'
+  const mint = mintLike(design)
   const card = ep.contentType === 'cardnews'
   const ctx = renderCtxOf(ep, settings)
   const series = brandOf(cn).series
@@ -232,7 +232,7 @@ function MintCard({ p, i, n, series, cat, ep, design }: { p: Panel; i: number; n
   const nn = (x: number) => String(x).padStart(2, '0')
   const B = cover ? T.subtitle : T.body
   return (
-    <div className={`mint ${cover ? 'cover' : ''}`}>
+    <div className={`mint ${design === 'cream' ? 'cream' : ''} ${cover ? 'cover' : ''}`}>
       {p.assetId ? <AssetImage id={p.assetId} alt={`${i + 1}장 그림`} className="mint-img" /> : <div className="mint-img mint-noimg">{cover ? '표지 그림' : `${i + 1}장 그림`}</div>}
       <div className="mint-fade" />
       <div className="mint-stack">

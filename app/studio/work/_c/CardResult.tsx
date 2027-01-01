@@ -7,12 +7,39 @@ import { slideFiles } from '@/lib/work/quickMake'
 import type { Slide } from '@/lib/work/types'
 import { AssetImage, CopyButton, Lightbox } from './ui'
 
+/** 휴대폰에서 사진 앱·인스타로 바로 보낼 수 있는지 (파일 공유를 지원하는 브라우저만) */
+export function useCanShare() {
+  const [can, setCan] = useState(false)
+  useEffect(() => {
+    try {
+      const probe = new File([new Blob(['x'], { type: 'image/png' })], 'x.png', { type: 'image/png' })
+      setCan(typeof navigator.share === 'function' && !!navigator.canShare?.({ files: [probe] }) && window.matchMedia('(pointer: coarse)').matches)
+    } catch {
+      setCan(false)
+    }
+  }, [])
+  return can
+}
+
+/** 완성 이미지를 휴대폰 공유 창으로 보낸다. 공유 창을 그냥 닫은 것은 오류가 아니다 (false 를 돌려준다) */
+export async function shareSlides(slides: Slide[], name: string) {
+  const files = await slideFiles(slides, name)
+  if (!files.length) throw new Error('보낼 이미지가 없어요.')
+  try {
+    await navigator.share({ files })
+    return true
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return false
+    throw e
+  }
+}
+
 /**
  * 완성본 한눈에 보기: 완성 이미지 줄 + 캡션 + 받기·공유.
  * 한 번에 만들기 결과와 게시 단계 맨 위에서 같이 쓴다.
  */
 export default function CardResult({
-  title, slides, caption, children, onEdit, editing, editor, captionTools, captionEditor,
+  title, slides, caption, children, onEdit, editing, editor, captionTools, captionEditor, download = true,
 }: {
   title: string
   slides: Slide[]
@@ -28,23 +55,15 @@ export default function CardResult({
   captionTools?: ReactNode
   /** 캡션 미리보기 위에 놓을 것 (캡션 고치는 칸). 있으면 캡션이 비어도 칸을 보여 준다 */
   captionEditor?: ReactNode
+  /** false 면 받기·공유 버튼을 숨긴다 (게시 단계: 검수·승인 뒤에만 받는다) */
+  download?: boolean
 }) {
   const [big, setBig] = useState<{ id: string; alt: string }>()
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState('')
-  const [canShare, setCanShare] = useState(false)
+  const canShare = useCanShare()
   const ready = slides.filter((s) => s.assetId)
   const name = title.replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 30) || 'card'
-
-  // 휴대폰에서는 사진 앱·인스타로 바로 보낼 수 있다 (파일 공유를 지원하는 브라우저만)
-  useEffect(() => {
-    try {
-      const probe = new File([new Blob(['x'], { type: 'image/png' })], 'x.png', { type: 'image/png' })
-      setCanShare(typeof navigator.share === 'function' && !!navigator.canShare?.({ files: [probe] }) && window.matchMedia('(pointer: coarse)').matches)
-    } catch {
-      setCanShare(false)
-    }
-  }, [])
 
   async function zip() {
     setBusy('zip')
@@ -67,12 +86,9 @@ export default function CardResult({
     setBusy('share')
     setMsg('')
     try {
-      const files = await slideFiles(slides, name)
-      if (!files.length) throw new Error('보낼 이미지가 없어요.')
-      await navigator.share({ files })
+      await shareSlides(slides, name)
     } catch (e) {
-      // 공유 창을 그냥 닫은 건 오류가 아니다
-      if ((e as Error).name !== 'AbortError') setMsg(`보내지 못했어요: ${(e as Error).message} 아래 ‘이미지 모두 받기’를 써 주세요.`)
+      setMsg(`보내지 못했어요: ${(e as Error).message} 아래 ‘이미지 모두 받기’를 써 주세요.`)
     } finally {
       setBusy('')
     }
@@ -100,7 +116,7 @@ export default function CardResult({
         <p className="muted small">아직 완성 이미지가 없어요.</p>
       )}
       {editor}
-      {ready.length > 0 && (
+      {download && ready.length > 0 && (
         <div className="row-inline wraps">
           {canShare && (
             <button type="button" className="btn primary" disabled={!!busy} onClick={share}>
