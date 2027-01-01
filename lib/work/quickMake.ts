@@ -6,7 +6,7 @@ import { renderCtxOf } from './cardSync'
 import { applyRendered, canRender, renderCards } from './cardRender'
 import { draftQueued, type QueueOptions } from './queue'
 import {
-  applyPanelDraft, getAsset, getBundle, getSettings, imageMemoOf, newPublication, newSlide, patchEpisode, patchPanelMeta, putAsset, savePublication, saveSlides,
+  applyPanelDraft, getAsset, getBundle, getSettings, imageMemoOf, newPublication, newSlide, patchEpisode, patchPanelMeta, putAsset, savePanel, savePublication, saveSlides, type Bundle,
 } from './repo'
 import { countRange, extOf } from './format'
 import { aiDraft, aiImage } from '@/app/studio/work/actions'
@@ -15,7 +15,7 @@ import { aiImageFile, referencePayload } from './imageRefs'
 import { panelsPrompt, parsePanelsDoc, parsePublish, publishPrompt } from './prompts'
 import { shotPlan } from './shots'
 import { applyToon, renderToon, toonOf } from './toonRender'
-import type { Episode, Format, ImageMemo, Shot, Slide } from './types'
+import type { Episode, Format, ImageMemo, Panel, Shot, Slide } from './types'
 
 export const QUICK_STEPS = ['기사 읽기', '내용 정리', '장 구성', '그림 그리기', '캡션 쓰기', '완성본 만들기']
 
@@ -67,10 +67,34 @@ export async function quickMake(id: string, onStep: (step: number, detail: strin
   onStep(5, '완성본 만드는 중')
   try {
     const finish = await finishCard(id)
+    if (!finish) return { episode: ep, problem: [problem, '지금 고른 디자인은 사이트에서 완성 이미지를 만들 수 없어요. ‘글·그림 고치기’에서 피그마로 내보내거나, 설정에서 민트·크림 같은 디자인으로 바꿔 주세요.'].filter(Boolean).join(' · ') }
     return { episode: ep, finish, problem, note: problem ? undefined : ep.queueNote || undefined }
   } catch (e) {
     return { episode: ep, problem: [problem, `완성본을 만들지 못했어요: ${(e as Error).message}`].filter(Boolean).join(' · ') }
   }
+}
+
+/** 결과 화면에서 고칠 수 있는 한 장의 글: 제목 · 본문 · 강조 */
+export type CardText = Pick<Panel, 'scene' | 'narration' | 'direction'>
+
+/**
+ * 결과 화면에서 한 장의 글을 고친다: 글 저장(이력 남김) → 그 장 PNG만 다시 그림 → 게시 슬라이드의 그 장만 교체.
+ * 다른 장의 PNG와 장 그림은 그대로 둔다. 피그마 완성본이 붙은 장·사이트가 못 그리는 디자인은 이유를 말하고 멈춘다.
+ */
+export async function reviseCard(id: string, panelId: string, text: CardText): Promise<{ bundle: Bundle; overflow: boolean }> {
+  const b = await getBundle(id)
+  const cur = b?.panels.find((p) => p.id === panelId)
+  if (!b || !cur) throw new Error('고칠 장을 찾을 수 없어요.')
+  if (cur.assetIsFinal && cur.assetId) throw new Error('피그마 완성본이 붙은 장이라 여기서는 글을 바꿀 수 없어요.')
+  const ctx = renderCtxOf(b.episode, await getSettings())
+  if (!canRender(ctx.design)) throw new Error('이 디자인은 사이트에서 이미지를 만들 수 없어요. ‘글·그림 고치기’에서 고쳐 주세요.')
+  await savePanel({ ...cur, ...text }, '직접 편집')
+  // 저장하면 편의 개정 번호가 오르니 새로 읽어서 그린다
+  const nb = (await getBundle(id))!
+  const panel = nb.panels.find((p) => p.id === panelId)!
+  const out = await renderCards(renderCtxOf(nb.episode, await getSettings()), [panel], nb.panels)
+  await applyRendered(id, nb.panels, nb.slides, out)
+  return { bundle: (await getBundle(id))!, overflow: out.some((r) => r.overflow || (r.notes ?? []).length > 0) }
 }
 
 /** 게시 슬라이드의 완성 이미지 파일들 (순서대로). 이미지가 없는 장은 뺀다 */

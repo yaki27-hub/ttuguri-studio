@@ -11,7 +11,24 @@ import { AssetImage, CopyButton, Lightbox } from './ui'
  * 완성본 한눈에 보기: 완성 이미지 줄 + 캡션 + 받기·공유.
  * 한 번에 만들기 결과와 게시 단계 맨 위에서 같이 쓴다.
  */
-export default function CardResult({ title, slides, caption, children }: { title: string; slides: Slide[]; caption: string; children?: ReactNode }) {
+export default function CardResult({
+  title, slides, caption, children, onEdit, editing, editor, captionTools, captionEditor,
+}: {
+  title: string
+  slides: Slide[]
+  caption: string
+  children?: ReactNode
+  /** 주면 이미지마다 ‘글 고치기’ 버튼이 붙는다 (한 번에 만들기 결과) */
+  onEdit?: (s: Slide) => void
+  /** 지금 고치는 슬라이드 */
+  editing?: string
+  /** 이미지 줄 바로 아래에 놓을 것 (글 고치는 칸) */
+  editor?: ReactNode
+  /** 캡션 제목 줄에 놓을 버튼 (글 고치기) */
+  captionTools?: ReactNode
+  /** 캡션 미리보기 위에 놓을 것 (캡션 고치는 칸). 있으면 캡션이 비어도 칸을 보여 준다 */
+  captionEditor?: ReactNode
+}) {
   const [big, setBig] = useState<{ id: string; alt: string }>()
   const [busy, setBusy] = useState('')
   const [msg, setMsg] = useState('')
@@ -67,9 +84,14 @@ export default function CardResult({ title, slides, caption, children }: { title
         <ol className="result-strip" aria-label={`완성 이미지 ${ready.length}장`}>
           {slides.map((s, i) =>
             s.assetId ? (
-              <li key={s.id}>
+              <li key={s.id} className={editing === s.id ? 'on' : ''}>
                 <AssetImage id={s.assetId} alt={s.altText || `${i + 1}장`} className="result-img" onClick={() => setBig({ id: s.assetId!, alt: s.altText || `${i + 1}장` })} />
                 <span className="result-no">{i + 1}</span>
+                {onEdit && (
+                  <button type="button" className="btn small block result-edit" aria-pressed={editing === s.id} aria-label={`${i + 1}장 글 고치기`} onClick={() => onEdit(s)}>
+                    {editing === s.id ? '고치는 중' : '글 고치기'}
+                  </button>
+                )}
               </li>
             ) : null,
           )}
@@ -77,6 +99,7 @@ export default function CardResult({ title, slides, caption, children }: { title
       ) : (
         <p className="muted small">아직 완성 이미지가 없어요.</p>
       )}
+      {editor}
       {ready.length > 0 && (
         <div className="row-inline wraps">
           {canShare && (
@@ -90,13 +113,17 @@ export default function CardResult({ title, slides, caption, children }: { title
         </div>
       )}
       {msg && <p className="error">{msg}</p>}
-      {caption.trim() && (
+      {(caption.trim() || captionEditor) && (
         <div className="result-caption">
           <div className="card-head">
             <b>인스타에 붙여넣을 글</b>
-            <CopyButton text={caption} label="글 복사" className="small" />
+            <span className="row-inline">
+              {captionTools}
+              <CopyButton text={caption} label="글 복사" className="small" />
+            </span>
           </div>
-          <pre className="body-text">{caption}</pre>
+          {captionEditor}
+          <pre className="body-text">{caption || '(아직 글이 없어요)'}</pre>
         </div>
       )}
       {children}

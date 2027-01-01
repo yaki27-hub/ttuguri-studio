@@ -658,7 +658,16 @@ fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12p
 .home-fold[open] > summary { margin-bottom: 12px; border-style: solid; }
 
 /* 슬라이드 PNG가 없거나 낡았을 때 실시간 합성 미리보기 */
+.result-strip li.on .result-img { outline: 3px solid var(--accent); outline-offset: -3px; }
+.result-edit { margin-top: 6px; }
+.quick-edit { margin-top: 6px; padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.quick-edit .card-head { display: flex; align-items: center; gap: 8px; }
+.quick-edit .card-head > b, .quick-edit .card-head > .btn { flex: none; }
+.quick-edit .field:first-of-type { margin-top: 8px; }
+.quick-edit textarea { width: 100%; }
 .pv-live { position: relative; container-type: inline-size; }
+.result-caption .card-head .row-inline { margin-top: 0; }
+.result-caption .quick-edit { margin: 8px 0; }
 .pv-state { position: absolute; left: 6px; top: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: rgba(255,255,255,.92); color: #6b5e4f; }
 .pv-state.stale { background: #fbf0dc; color: #8a5a12; }
 

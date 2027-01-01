@@ -50,7 +50,7 @@ export default function ImagesStage() {
         {!confirmed && <Notice>콘티 확정 전이에요. 첨부는 가능하지만 확정 후 작업을 권해요.</Notice>}
         {ep.contentType === 'cardnews' && b.panels.length > 0 && <PhotoBox />}
         {ep.contentType === 'cardnews' && canRender(designOfEp(ep, ws.settings)) && <RenderBox />}
-        {ep.contentType !== 'cardnews' && ws.imageReady && <BatchGen />}
+        {ws.imageReady && <BatchGen />}
         {ep.contentType !== 'cardnews' && <ToonBox />}
         <FigmaBox />
         {['confirmed_panels'].includes(ep.status) && (
@@ -133,13 +133,17 @@ function BatchGen() {
   const [state, setState] = useState<{ done: number; total: number; msg?: string; kind?: 'ok' | 'error' }>()
   const [running, setRunning] = useState(false)
   const stopRef = useRef(false)
-  const targets = b.panels.map((p, i) => ({ p, i })).filter(({ p }) => !p.assetId)
+  const card = ep.contentType === 'cardnews'
+  const unit = card ? '장' : '컷'
+  const cn = cardSettings(ws.settings)
+  // 카드뉴스: 표지만 그림을 쓰는 디자인은 표지만, 피그마 완성본이 붙은 장은 건드리지 않는다
+  const targets = b.panels.map((p, i) => ({ p, i })).filter(({ p, i }) => !p.assetId && !(card && i > 0 && !ep.cardDesign && coverOnlyImage(cn)))
   if (b.panels.length === 0) return null
 
   async function run() {
     const list = targets
     if (!list.length) return
-    if (!confirm(`이미지가 없는 컷 ${list.length}개를 Gemini로 차례로 만들어요. 컷마다 10~30초 걸리고 생성 비용이 들어요. 시작할까요?`)) return
+    if (!confirm(`이미지가 없는 ${unit} ${list.length}개를 Gemini로 차례로 만들어요. ${unit}마다 10~30초 걸리고 생성 비용이 들어요. 시작할까요?`)) return
     stopRef.current = false
     setRunning(true)
     setState({ done: 0, total: list.length })
@@ -148,9 +152,9 @@ function BatchGen() {
     const refIds = ws.settings.referenceAssetIds.slice(0, MAX_REFS)
     let done = 0
     let skipped = 0
-    const skipNote = () => (skipped ? ` 컷 ${skipped}개는 연결하지 못해 ‘연결 안 된 이미지’에 보관했어요.` : '')
+    const skipNote = () => (skipped ? ` ${unit} ${skipped}개는 연결하지 못해 ‘연결 안 된 이미지’에 보관했어요.` : '')
     try {
-      const refs = await referencePayload(refIds, ws.settings.sheetAssetId)
+      const toonRefs = card ? [] : await referencePayload(refIds, ws.settings.sheetAssetId)
       for (const { p, i } of list) {
         if (stopRef.current) {
           setState({ done, total: list.length, msg: `${done}개 만들고 멈췄어요.${skipNote()}`, kind: 'ok' })
@@ -158,8 +162,12 @@ function BatchGen() {
         }
         const shot = plan[i]?.shot ?? 'medium'
         const near = [plan[i - 1]?.shot, plan[i + 1]?.shot].filter((x): x is Shot => !!x)
-        const r = await aiImage(cutGenPrompt(p, i, ws.settings, memo, refIds.length, shot, near), refs, memo.ratio)
-        if ('error' in r && r.error) throw new Error(`컷 ${i + 1}: ${r.error}`)
+        // 카드뉴스는 장마다 레퍼런스가 다르다 (민트 디자인의 선비 장만 선비 레퍼런스를 같이 보낸다)
+        const cr = card ? cardRefIds(cn, i, b.panels.length, ep.noSeonbi) : undefined
+        const refs = cr ? await referencePayload(cr.ids.slice(0, MAX_REFS)) : toonRefs
+        const prompt = cr ? cardGenPrompt(p, i, b.panels.length, ws.settings, memo, refs.length, cr.charCount, ep.noSeonbi) : cutGenPrompt(p, i, ws.settings, memo, refIds.length, shot, near)
+        const r = await aiImage(prompt, refs, memo.ratio)
+        if ('error' in r && r.error) throw new Error(`${i + 1}번 ${unit}: ${r.error}`)
         const file = aiImageFile(r as { mimeType: string; data: string }, `gemini-${i + 1}`)
         const a = await putAsset(file, 'panel')
         const linked = await ws.act(() => patchPanelMeta(p.id, { assetId: a.id, assetIsFinal: false }))
@@ -174,9 +182,9 @@ function BatchGen() {
         done += 1
         setState({ done, total: list.length })
       }
-      setState({ done, total: list.length, msg: `컷 ${done}개 이미지를 만들었어요. 컷마다 확인하고, 마음에 안 들면 ‘Gemini로 다시 만들기’를 눌러 주세요.${skipNote()}`, kind: 'ok' })
+      setState({ done, total: list.length, msg: `${unit} ${done}개 이미지를 만들었어요. ${unit}마다 확인하고, 마음에 안 들면 ‘Gemini로 다시 만들기’를 눌러 주세요.${card ? ' 다 됐으면 위의 ‘완성본 PNG 만들기’를 누르세요.' : ''}${skipNote()}`, kind: 'ok' })
     } catch (e) {
-      setState({ done, total: list.length, msg: `${(e as Error).message} (${done}개는 만들어 두었어요. 다시 누르면 남은 컷부터 이어서 만들어요.)${skipNote()}`, kind: 'error' })
+      setState({ done, total: list.length, msg: `${(e as Error).message} (${done}개는 만들어 두었어요. 다시 누르면 남은 ${unit}부터 이어서 만들어요.)${skipNote()}`, kind: 'error' })
     } finally {
       setRunning(false)
     }
@@ -186,11 +194,11 @@ function BatchGen() {
     <div className="stack">
       <div className="row-inline wraps">
         <button type="button" className="btn primary" disabled={running || !targets.length} onClick={run}>
-          {running ? `Gemini 그리는 중… ${state?.done ?? 0}/${state?.total ?? targets.length}` : targets.length ? `이미지 없는 컷 ${targets.length}개 한 번에 만들기` : '모든 컷에 이미지가 있어요'}
+          {running ? `Gemini 그리는 중… ${state?.done ?? 0}/${state?.total ?? targets.length}` : targets.length ? `이미지 없는 ${unit} ${targets.length}개 한 번에 만들기` : card ? '그림이 필요한 장에는 모두 이미지가 있어요' : '모든 컷에 이미지가 있어요'}
         </button>
         {running && (
           <button type="button" className="btn ghost small" onClick={() => (stopRef.current = true)}>
-            지금 컷까지만 만들고 멈추기
+            지금 {unit}까지만 만들고 멈추기
           </button>
         )}
       </div>

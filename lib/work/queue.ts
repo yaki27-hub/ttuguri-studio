@@ -57,6 +57,14 @@ export async function enqueue(memo: string, urls: string[], extra: Partial<Episo
 
 export const isQueued = (e: Episode) => !!e.queue
 
+/** 그림이 있어야 하는데 아직 없는 장 수 (표지만 그림을 쓰는 디자인은 표지만 센다) */
+export async function missingArt(id: string) {
+  const b = await getBundle(id)
+  if (!b || b.episode.contentType !== 'cardnews') return 0
+  const only = coverOnlyImage(cardSettings(await getSettings()))
+  return b.panels.filter((p, i) => !p.assetId && !(i > 0 && only)).length
+}
+
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
@@ -70,6 +78,7 @@ export async function draftQueued(id: string, onStep: (s: string) => void = () =
   if (!ep) return
   ep = await patchEpisode(id, { queue: 'running', queueNote: '' })
   const notes: string[] = []
+  let imageFail = ''
   try {
     // ① 기사 읽기 (이미 읽은 링크는 건너뜀)
     const arts: Article[] = [...(ep.articles ?? [])]
@@ -145,8 +154,9 @@ export async function draftQueued(id: string, onStep: (s: string) => void = () =
         const a = await putAsset(aiImageFile(r as { mimeType: string; data: string }, `gemini-${i + 1}`), 'panel')
         await patchPanelMeta(p.id, { assetId: a.id, assetIsFinal: false })
       }
-      if (failed) throw new Error(`이미지 ${failed}장을 못 만들었어요. 다시 대기로 돌리면 빠진 장만 다시 만들어요`)
-      ep = await patchEpisode(id, { stage: 'images' })
+      // 그림이 빠져도 멈추지 않는다: 캡션까지 쓰고, 끝에 '확인 필요'로 남겨 빠진 장만 다시 그리게 한다
+      if (failed) imageFail = `그림 ${failed}장을 못 그렸어요. 다시 만들면 빠진 장만 다시 그려요`
+      else ep = await patchEpisode(id, { stage: 'images' })
     }
 
     // ⑤ 캡션·해시태그·대체텍스트 (캡션이 비어 있을 때만)
@@ -166,6 +176,7 @@ export async function draftQueued(id: string, onStep: (s: string) => void = () =
       await saveSlides(id, slides.map((x) => (alt.has(x.id) ? { ...x, altText: alt.get(x.id)! } : x)))
     }
 
+    if (imageFail) return await patchEpisode(id, { queue: 'check', queueNote: [...notes, imageFail].join(' · ') })
     return await patchEpisode(id, { queue: 'done', queueNote: notes.join(' · ') })
   } catch (e) {
     return patchEpisode(id, { queue: 'check', queueNote: [...notes, errText(e)].join(' · ') })
