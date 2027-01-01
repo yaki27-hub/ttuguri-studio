@@ -6,7 +6,7 @@
  * - 문구는 "뜻 참고용"으로만 주고, 글자·숫자·말풍선·간판·UI 글씨를 모두 금지한다.
  * - 한 장면, 한 칸, 테두리·칸 나누기 금지를 맨 앞과 맨 뒤에 두 번 적는다.
  */
-import { HOST_CAT, SEONBI, coverOnlyImage, designOf, hostOf, isDark, seonbiPage } from './cardDesign'
+import { HOST_CAT, SEONBI, type HostOff, coverOnlyImage, designOf, hostOf, isDark, seonbiPage } from './cardDesign'
 import { CARD_ROLE_LABEL, cardRole, cardSettings } from './cards'
 import { RATIO_LABEL } from './prompts'
 import { SHOT_CAMERA, SHOT_LABEL } from './shots'
@@ -22,7 +22,7 @@ const ONE_FRAME = '한 장면을 한 칸에 꽉 채워 그려. 칸 나누기·�
 const noMascot = (t: string, s: CharacterSettings) => (s.characterName ? t.split(s.characterName).join('사람') : t)
 
 /** 카드뉴스 한 장 — 뚜구리 캐릭터·그림체는 쓰지 않고 카드뉴스 설정만 쓴다. refCount = 그림체 참고 이미지 수 */
-export function cardGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings, memo: ImageMemo, refCount = 0, charCount = 0, noSeonbi = false) {
+export function cardGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings, memo: ImageMemo, refCount = 0, charCount = 0, noSeonbi: HostOff = false) {
   const c = cardSettings(s)
   if (designOf(c) === 'mint') return mintGenPrompt(p, i, count, s, refCount, charCount, noSeonbi)
   if (designOf(c) === 'cream') return creamGenPrompt(p, i, count, s, refCount)
@@ -60,7 +60,7 @@ export function cardGenPrompt(p: Panel, i: number, count: number, s: CharacterSe
  * 선비는 인사이트(끝에서 둘째)·마지막 장에만, 표지는 소재만 크게, 나머지는 정보 중심 사물.
  * noSeonbi = 이 편은 선비 없이 (편의 '선비 넣기' 스위치)
  */
-function mintGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings, refCount: number, charCount: number, noSeonbi: boolean) {
+function mintGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings, refCount: number, charCount: number, noSeonbi: HostOff) {
   const c = cardSettings(s)
   const role = cardRole(i, count)
   const seonbi = seonbiPage(i, count, noSeonbi)
@@ -74,7 +74,7 @@ function mintGenPrompt(p: Panel, i: number, count: number, s: CharacterSettings,
     `찍을 것: ${noMascot(p.productionNotes.trim(), s) || '아래 내용의 핵심을 한눈에 보여주는 사물이나 장면 하나'}`,
     `(뜻 참고용 — 이 문장을 그림에 쓰지 말 것) 이 장의 내용: ${[p.scene, p.narration].filter((x) => x.trim()).join(' / ') || '(미정)'}`,
     seonbi && hostOf(c) === 'cat'
-      ? `진행자: ${HOST_CAT} 정확히 1마리. 사람은 등장시키지 마(선비 포함). 이 장의 소재가 고양이여도 진행자와 헷갈리지 않게, 스카프를 맨 쪽이 진행자야.${charCount ? ` 함께 보낸 이미지 중 앞 ${charCount}장이 이 고양이 레퍼런스야 — 얼굴·털빛·무늬·스카프를 그대로 유지해.` : ''}`
+      ? `진행자: ${HOST_CAT} ${noSeonbi === 'all' ? '이 편은 모든 장에 이 고양이가 주인공으로 나와. 다른 고양이는 그리지 마(같은 고양이를 여러 번 그리라는 지시가 있으면 모두 이 고양이로). 사람이 필요한 장은 손·뒷모습·실루엣 정도로만 단순하게 그리고 얼굴은 그리지 마.' : '정확히 1마리. 사람은 등장시키지 마(선비 포함). 이 장의 소재가 고양이여도 진행자와 헷갈리지 않게, 스카프를 맨 쪽이 진행자야.'}${charCount ? ` 함께 보낸 이미지 중 앞 ${charCount}장이 이 고양이 레퍼런스야 — 얼굴·털빛·무늬·스카프를 그대로 유지해.` : ''}`
       : seonbi
       ? `등장인물: ${SEONBI} 정확히 1명. 실사 광고 모델처럼 사실적으로.${charCount ? ` 함께 보낸 이미지 중 앞 ${charCount}장이 이 선비 레퍼런스야 — 얼굴·갓·한복을 그대로 유지해.` : ''}`
       : '사람은 등장시키지 마(선비 포함). 정보를 보여주는 사물·장치·동물 중심의 사실적인 3D 오브젝트 사진.',

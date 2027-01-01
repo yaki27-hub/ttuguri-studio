@@ -84,6 +84,7 @@ export function createFromPlan(d: PlanDraft, opts: CreateOpts = {}): Promise<Cre
       ...(d.draftKey ? { draftKey: d.draftKey } : {}),
       ...(design ? { cardDesign: design } : {}),
       ...(!toon && d.noSeonbi ? { noSeonbi: true } : {}),
+      ...(!toon && d.hostAll ? { hostAll: true } : {}),
       planFormat: d.format,
       dedupeKeys: dedupeKeys(d),
       factStatus: d.fact.status,

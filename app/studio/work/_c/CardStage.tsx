@@ -94,10 +94,17 @@ export default function CardStage() {
         </div>
         {mint && (
           <div className="field">
-            <label className="check">
-              <input type="checkbox" checked={!ep.noSeonbi} onChange={(e) => ws.editEp({ noSeonbi: e.target.checked ? undefined : true })} /> 이 편에 {host === 'cat' ? '고양이 진행자' : '선비'} 넣기
-            </label>
-            <p className="hint">{host === 'cat' ? '켜면 끝의 두 장 그림에 진행자 고양이가 나와요. 끄면 이 편의 그림에 진행자가 나오지 않아요.' : '켜면 끝의 두 장 그림에 선비가 나와요. 끄면 이 편의 그림에도, AI가 쓰는 글에도 선비와 선비 말투를 쓰지 않아요.'} 이미 만든 글과 그림은 바뀌지 않아요. 진행자는 설정에서 바꿔요.</p>
+            <label htmlFor="ep-host">이 편의 {host === 'cat' ? '고양이 진행자' : '선비'}</label>
+            <select
+              id="ep-host"
+              value={ep.hostAll ? 'all' : ep.noSeonbi ? 'off' : 'last'}
+              onChange={(e) => ws.editEp({ hostAll: e.target.value === 'all' ? true : undefined, noSeonbi: e.target.value === 'off' ? true : undefined })}
+            >
+              <option value="last">끝 두 장에만</option>
+              <option value="all">모든 장에 (진행자가 주인공인 편)</option>
+              <option value="off">넣지 않기</option>
+            </select>
+            <p className="hint">{host === 'cat' ? '‘끝 두 장에만’은 인사이트·마지막 장 그림에 진행자 고양이가 나와요. ‘모든 장에’는 표지부터 끝까지 같은 고양이가 나와요. ‘넣지 않기’는 이 편의 그림에 진행자가 나오지 않아요.' : '‘끝 두 장에만’은 인사이트·마지막 장 그림에 선비가 나와요. ‘넣지 않기’는 이 편의 그림에도, AI가 쓰는 글에도 선비와 선비 말투를 쓰지 않아요.'} 이미 만든 글과 그림은 바뀌지 않아요. 진행자는 설정에서 바꿔요.</p>
             {seonbiLeft.length > 0 && <Notice kind="warn">글이나 이미지 메모에 아직 ‘선비’가 있는 장: {seonbiLeft.join(', ')}장. 그림을 만들기 전에 고쳐 주세요.</Notice>}
           </div>
         )}

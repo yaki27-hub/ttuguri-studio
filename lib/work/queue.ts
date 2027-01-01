@@ -11,7 +11,7 @@ import {
 } from './repo'
 import { CARD_MAX, CARD_MIN, articleFactsPrompt, cardCountOf, cardPublishPrompt, cardSettings, cardsPrompt, parseArticleFacts, parseCards } from './cards'
 import { cardGenPrompt } from './imagegen'
-import { cardRefIds, coverOnlyImage } from './cardDesign'
+import { cardRefIds, coverOnlyImage, hostOff } from './cardDesign'
 import { aiImageFile, referencePayload } from './imageRefs'
 import { parsePublish } from './prompts'
 import type { Article, Episode, QueueState } from './types'
@@ -144,9 +144,9 @@ export async function draftQueued(id: string, onStep: (s: string) => void = () =
         if (i > 0 && coverOnlyImage(cn)) continue
         onStep(`이미지 ${i + 1}/${panels.length}`)
         // 민트 디자인의 선비 장(인사이트·마지막)은 선비 레퍼런스를 같이 보낸다
-        const { ids, charCount } = cardRefIds(cn, i, panels.length, ep.noSeonbi)
+        const { ids, charCount } = cardRefIds(cn, i, panels.length, hostOff(ep))
         const refs = await referencePayload(ids)
-        const r = await aiImage(cardGenPrompt(p, i, panels.length, settings, memo, refs.length, charCount, ep.noSeonbi), refs, memo.ratio)
+        const r = await aiImage(cardGenPrompt(p, i, panels.length, settings, memo, refs.length, charCount, hostOff(ep)), refs, memo.ratio)
         if ('error' in r && r.error) {
           failed += 1
           continue

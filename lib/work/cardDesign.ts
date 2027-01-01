@@ -155,7 +155,10 @@ export const HOST_CAT =
   '이 계정의 진행자 고양이(그림체와 질감은 아래 스타일과 레퍼런스를 따른다): 턱시도 고양이(검은 털에 흰 가슴·흰 주둥이·흰 발), 둥근 얼굴, 호박색 큰 눈, 분홍 코, 짧은 다리, 목에 세이지 그린 스카프 하나. 그 장의 소재를 신기하게 들여다보거나 앞발로 가리킨다.'
 
 /** 진행자(고양이·선비)가 나오는 장: 인사이트(끝에서 둘째) · 마지막 (4장 미만이면 마지막만). 표지에는 소재만 크게, 진행자는 넣지 않는다. off = 이 편은 진행자 끄기 */
-export const seonbiPage = (i: number, n: number, off = false) => !off && i > 0 && (i === n - 1 || (n >= 4 && i === n - 2))
+export const seonbiPage = (i: number, n: number, off: HostOff = false) => off === 'all' || (!off && i > 0 && (i === n - 1 || (n >= 4 && i === n - 2)))
+/** 편의 진행자 스위치: false = 끝 두 장에만 (기본), true = 이 편은 끄기, 'all' = 모든 장에 */
+export type HostOff = boolean | 'all'
+export const hostOff = (ep: { noSeonbi?: boolean; hostAll?: boolean }): HostOff => (ep.hostAll ? 'all' : !!ep.noSeonbi)
 
 export const SEONBI =
   '조선 시대 선비(2.5등신 3D 캐릭터): 반투명 망사 모자에 챙이 넓은 검은 갓과 검은 끈, 상투, 아이보리색 한복 저고리에 세이지 그린 배자와 검은 고름, 수염 없는 동그란 얼굴·발그레한 볼·커다란 타원형 눈. 현대 세상에 떨어져 신기한 기술·동물·과학·세계 곳곳의 일을 탐험하고 놀라워한다.'
@@ -194,7 +197,7 @@ export const brandOf = (c: Pick<CardNewsSettings, 'brand' | 'host'>): CardBrand 
 }
 
 /** 이 장 그림에 같이 보낼 참고 이미지: 민트 디자인의 진행자 장이면 그 진행자(고양이·선비) 레퍼런스를 앞에 (최대 4장) */
-export function cardRefIds(c: Pick<CardNewsSettings, 'design' | 'styleRefIds' | 'charRefIds' | 'host' | 'catRefIds'>, i: number, n: number, noSeonbi = false) {
+export function cardRefIds(c: Pick<CardNewsSettings, 'design' | 'styleRefIds' | 'charRefIds' | 'host' | 'catRefIds'>, i: number, n: number, noSeonbi: HostOff = false) {
   const char = designOf(c) === 'mint' && seonbiPage(i, n, noSeonbi) ? ((hostOf(c) === 'cat' ? c.catRefIds : c.charRefIds) ?? []).slice(0, 3) : []
   return { ids: [...char, ...(c.styleRefIds ?? [])].slice(0, 4), charCount: char.length }
 }

@@ -128,6 +128,8 @@ export interface Episode extends Base {
   cardDesign?: CardDesign
   /** 민트 카드뉴스: 이 편에는 진행자(고양이 또는 선비)를 넣지 않는다 (그림·레퍼런스·글 지시문 모두). 없으면 넣는다 */
   noSeonbi?: boolean
+  /** 민트 카드뉴스: 이 편은 모든 장 그림에 진행자가 나온다 (진행자가 주인공인 편). noSeonbi 보다 먼저 본다 */
+  hostAll?: boolean
   /** 인스타툰: 사이트에서 PNG로 합칠 때의 템플릿 (lib/work/toonRender). 없으면 형식에서 짐작 */
   toonTemplate?: import('./toonRender').ToonTemplate
   /** 기획 JSON·수집함에서 온 포맷 (lib/work/plan PlanFormat) */

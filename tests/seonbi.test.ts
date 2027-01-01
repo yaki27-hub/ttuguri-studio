@@ -96,3 +96,20 @@ test('진행자 이름: 끝 두 장 글에서만 부르고, 이름을 비우거�
   assert.match(cardsPrompt(ep, mk({ hostName: '나옹식' }), 6, [], []), /나옹식의 한마디/)
   for (const x of [cardsPrompt(ep, mk({ hostName: '' }), 6, [], []), cardsPrompt({ ...ep, noSeonbi: true } as Episode, mk({}), 6, [], []), cardsPrompt(ep, mk({ host: 'seonbi' }), 6, [], [])]) assert.doesNotMatch(x, /띵냥이의 한마디|띵냥이가 묻습니다|띵냥이가 물어다/)
 })
+
+test('모든 장에 진행자가 나오는 편: 표지부터 고양이와 참고 그림이 들어가고, 기획 JSON의 host: "all" 을 읽는다', () => {
+  const s = { cardnews: { ...defaultCardNews(), design: 'mint' } } as unknown as CharacterSettings
+  const p = { productionNotes: '턱시도 고양이 얼굴', scene: '제목', narration: '부제' } as Panel
+  const memo = { ratio: '4:5' } as unknown as ImageMemo
+  for (let i = 0; i < 9; i++) {
+    const t = cardGenPrompt(p, i, 9, s, memo, 1, 1, 'all')
+    assert.match(t, /모든 장에 이 고양이가 주인공/)
+    assert.doesNotMatch(t, /사람은 등장시키지 마/)
+  }
+  const c = { design: 'mint' as const, styleRefIds: [], catRefIds: ['cat'] }
+  assert.deepEqual(cardRefIds(c, 0, 9, 'all'), { ids: ['cat'], charCount: 1 })
+  const d = validatePlan({ ...PLAN_SAMPLE, seonbi: false, host: 'all' }).draft
+  assert.equal(d?.hostAll, true)
+  assert.equal(d?.noSeonbi, undefined)
+  assert.ok(validatePlan({ ...PLAN_SAMPLE, host: 'every' }).issues.some((i) => i.path === 'host'))
+})
